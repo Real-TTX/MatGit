@@ -32,9 +32,14 @@ LABEL org.opencontainers.image.title="MatGit" \
       org.opencontainers.image.description="Git-Server: Repositories, Issues, Pull Requests und Organisationen (eine Alternative zu Gitea)" \
       org.opencontainers.image.source="https://github.com/Real-TTX/MatGit"
 
-# git does the work of the repositories (the smart HTTP protocol, merges, archives): the only package the base image gets.
+# git does the work of the repositories (the smart HTTP protocol, merges, archives); OpenSSH's server carries git over SSH (MatGit starts sshd itself, as its
+# own user, on port 7022). The host keys the package makes here are removed: every installation makes its own, in the volume. The user "git" of the SSH
+# addresses (ssh://git@host:7022/...) is the user of the app under a second name (the same id, no password), so sshd, which runs as that user, may sign it in.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git \
+    && apt-get install -y --no-install-recommends git openssh-server \
+    && rm -f /etc/ssh/ssh_host_* \
+    && useradd --non-unique --uid "$APP_UID" --gid "$APP_UID" --no-create-home --home-dir /data/ssh --shell /bin/sh git \
+    && usermod --password '*' git \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
@@ -45,13 +50,14 @@ ENV ASPNETCORE_URLS=http://+:7084 \
     DOTNET_gcServer=0 \
     TZ=Europe/Berlin
 
-EXPOSE 7084
+# 7084: the web and git over HTTP; 7022: git over SSH.
+EXPOSE 7084 7022
 
 COPY --from=build /app/publish .
 
-# One volume for what the app keeps in files: the keys that protect the sessions and the repositories (a bare repository each, named after its id).
-# The database is the other container.
-RUN mkdir -p /data/keys /data/repositories && chown -R $APP_UID:$APP_UID /data
+# One volume for what the app keeps in files: the keys that protect the sessions, the repositories (a bare repository each, named after its id) and the SSH
+# server (its host keys and settings). The database is the other container.
+RUN mkdir -p /data/keys /data/repositories /data/ssh && chmod 700 /data/ssh && chown -R $APP_UID:$APP_UID /data
 VOLUME /data
 USER $APP_UID
 

@@ -1,6 +1,7 @@
 # MatGit - Development (branch dev, image :nightly) with pgAdmin
 #   docker compose -f docker-compose.dev.yml up -d
 #   App:     http://localhost:7084
+#   SSH:     ssh://git@localhost:7022/<owner>/<repository>.git
 #   pgAdmin: http://localhost:7085   (no sign-in; database password: matgit)
 name: matgit-dev
 
@@ -10,6 +11,7 @@ services:
     restart: unless-stopped
     ports:
       - "7084:7084"
+      - "7022:7022"
     volumes:
       - web-data:/data
     depends_on:

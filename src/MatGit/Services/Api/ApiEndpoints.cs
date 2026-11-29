@@ -110,7 +110,7 @@ public static class ApiEndpoints
         }
 
         var c = new GitContext(db, services.GetRequiredService<RepositoryStore>(), services.GetRequiredService<MailService>(), await Instance.BaseUrlAsync(db, http),
-            services.GetRequiredService<WebhookQueue>());
+            services.GetRequiredService<WebhookQueue>(), await services.GetRequiredService<SshServer>().AddressAsync(db, http.RequestAborted));
         http.Items[CallKey] = new ApiCall(c, actor);
         return await next(context);
     }

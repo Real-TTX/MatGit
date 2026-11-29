@@ -12,6 +12,10 @@ namespace MatGit.Services;
 /// </summary>
 public static class PushEvents
 {
+    /// <summary>What a push changed: the refs of two snapshots (<see cref="GitReader.RefSnapshotAsync"/>) that differ, created and deleted ones too.</summary>
+    public static List<RefChange> Between(IReadOnlyDictionary<string, string> before, IReadOnlyDictionary<string, string> after)
+        => [.. before.Keys.Union(after.Keys).Select(r => new RefChange(r, before.GetValueOrDefault(r), after.GetValueOrDefault(r))).Where(x => x.Before != x.After)];
+
     public static async Task AfterChangeAsync(GitContext c, Actor actor, long repoId, IReadOnlyList<RefChange> changes, CancellationToken ct, bool fromMerge = false)
     {
         if (changes.Count == 0)

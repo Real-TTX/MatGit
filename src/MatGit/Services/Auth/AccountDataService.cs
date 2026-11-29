@@ -9,11 +9,12 @@ namespace MatGit.Services;
 /// The data of a person under the GDPR: the export of everything that is about them (Art. 15 and 20, a JSON file), and the erasure of the account (Art. 17).
 /// <para>
 /// The export holds the account and its settings, the memberships, collaborations and stars, the issues and comments the person wrote, the access tokens (name,
-/// scope, dates: never a secret), the activity of the person and the sessions. No password hash, no token. The code of the repositories is cloned with git.
+/// scope, dates: never a secret), the public SSH keys, the activity of the person and the sessions. No password hash, no token. The code of the repositories is
+/// cloned with git.
 /// </para>
 /// <para>
-/// The erasure deletes for good: the account, its name, its own repositories (with their files), its memberships, collaborations, stars, tokens, sessions and
-/// activity. What the person wrote in the repositories of others (issues, comments, commits) stays there, without the account ("a deleted account").
+/// The erasure deletes for good: the account, its name, its own repositories (with their files), its memberships, collaborations, stars, tokens, SSH keys, sessions
+/// and activity. What the person wrote in the repositories of others (issues, comments, commits) stays there, without the account ("a deleted account").
 /// </para>
 /// </summary>
 public static class AccountData
@@ -65,6 +66,8 @@ public static class AccountData
                 .Select(x => new { Repository = x.Issue!.Repository!.Owner!.Name + "/" + x.Issue.Repository.Name, x.Issue.Number, x.Body, x.CreateDate }).ToListAsync(ct),
             AccessTokens = await db.AccessTokens.AsNoTracking().Where(t => t.UserId == userId)
                 .Select(t => new { t.Name, t.SecretPrefix, t.Scope, t.CreateDate, t.ExpiresDate, t.LastUsedDate }).ToListAsync(ct),
+            SshKeys = await db.SshKeys.AsNoTracking().Where(k => k.UserId == userId)
+                .Select(k => new { k.Name, k.KeyType, k.PublicKey, k.Fingerprint, k.Scope, k.CreateDate, k.LastUsedDate }).ToListAsync(ct),
             Activity = await db.Activities.AsNoTracking().Where(a => a.UserId == userId).OrderByDescending(a => a.OccurredDate).Take(5000)
                 .Select(a => new { a.OccurredDate, a.Action, a.Target, a.Detail }).ToListAsync(ct),
             Sessions = await db.Sessions.AsNoTracking().Where(s => s.UserId == userId)
@@ -87,6 +90,7 @@ public static class AccountData
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await db.Activities.Where(a => a.UserId == userId).ExecuteDeleteAsync(ct);
         await db.AccessTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync(ct);
+        await db.SshKeys.Where(k => k.UserId == userId).ExecuteDeleteAsync(ct);
         await db.OrganizationMembers.Where(m => m.UserId == userId).ExecuteDeleteAsync(ct);
         await db.Collaborators.Where(x => x.UserId == userId).ExecuteDeleteAsync(ct);
         await db.Stars.Where(s => s.UserId == userId).ExecuteDeleteAsync(ct);

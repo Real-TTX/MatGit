@@ -7,7 +7,8 @@ Guidance for working in this repository. Keep it in sync with the code: update i
 A Git server of its own with a web interface, an alternative to Gitea. **Owners** (people and organizations share one namespace, the table `Owner`) have
 **repositories**; each repository is a bare git repository in the volume named after its id (`/data/repositories/42.git`, so a rename moves nothing). Git
 talks to MatGit over the **smart HTTP protocol** (`/owner/repo.git/info/refs`, `git-upload-pack`, `git-receive-pack`), authenticated with HTTP Basic (user name
-or address and an access token `mgt_…`, or the password of a local account). The web shows the code (folders with the last commits, files highlighted on the
+or address and an access token `mgt_…`, or the password of a local account), and over **SSH** (OpenSSH's sshd on port 7022, `ssh://git@host:7022/owner/repo.git`,
+signed in by the person's public keys). The web shows the code (folders with the last commits, files highlighted on the
 server, Markdown, history, commits with diffs, branches, tags, archives), edits files in the browser, and has **issues** (labels, an assignee, a timeline),
 **pull requests** (from a branch or a fork, merged without a work tree: `git merge-tree --write-tree`, then `commit-tree` and `update-ref` with the old value),
 organizations with members and collaborators per repository. **Webhooks** per repository (push, issues, pull_request, issue_comment; JSON in the shapes of Gitea,
@@ -19,7 +20,7 @@ MatGit is not in MatDesign's `AppRegistry` yet: add it there (accent `#9c3d12`, 
 
 Stack: ASP.NET Core on **.NET 10**, C#, **Razor Pages**, EF Core + **PostgreSQL**, the **git** program (2.38 or later; the image installs it), Markdig for
 Markdown, the **MatUi** toolkit of MatDesign (`wwwroot/matui`, release **0.12.0**, bundled from `origin/main`: never edit by hand), plain JavaScript without a
-build step. Docker-first. Web port **7084** (pgAdmin 7085, local Postgres 7086). UI languages: English and German (catalog in `Resources/Texts/*.json`, German
+build step. Docker-first. Web port **7084**, git over SSH **7022** (pgAdmin 7085, local Postgres 7086). The image installs `git` and `openssh-server`. UI languages: English and German (catalog in `Resources/Texts/*.json`, German
 with "du"). Accent: rust `#9c3d12` (white text 6.8:1; dark mode links `#f0936b`).
 
 ## Build / run / test
@@ -30,12 +31,18 @@ with "du"). Accent: rust `#9c3d12` (white text 6.8:1; dark mode links `#f0936b`)
   string, e.g. `Host=localhost;Port=7086;Username=matgit;Password=matgit;Database=postgres` while the local stack runs); each creates, migrates and drops a database.
   `RepositoryTests` (who sees what, organizations, a change on a new branch → pull request → merge, issues, forks), `AccountTests`, `PlatformTests`,
   `GitHttpTests` (MatGit on a real Kestrel port and the real git client: clone, push with a token, a read-only token refused, a private repository for nobody else),
+  `SshKeyTests` (the key parser and fingerprints, the SSH commands of git, the addresses, the sshd configuration; with a database the keys of the people),
+  `GitSshTests` (MatGit with its sshd, keys from ssh-keygen, clone and push over SSH): the latter needs `/usr/sbin/sshd` and a user that is not root, so it skips on
+  Windows; CI installs openssh-server. To run it here: an SDK container (`mcr.microsoft.com/dotnet/sdk:10.0`) with openssh-server and git, a user of its own,
+  the network of the local stack (`--network matgit-local_default`, `MATGIT_TEST_DB` with `Host=db;Port=5432`), the source copied without bin/obj.
   `WebhookTests` (the signature and headers without a database; the payloads of a push, an issue, a comment, a pull request and its merge; the queue posting to a
   real receiver on 127.0.0.1, signed, a 500 kept, the local network refused when System forbids it; 30 days) and `ApiTests` (the whole app through
   `WebApplicationFactory`: tokens, Bearer, Basic, a read-only token, repositories, branches, issues, comments, PATCH of the state, pull requests, 404 for others).
   `TextCatalogTests` check every text key in English and German; `MarkupTests` that every form that posts carries the anti-forgery token and every icon is in a sprite.
 - **Run / test the app: always rebuild the container** (`./scripts/redeploy.ps1`, `-Clean` for empty volumes). CSS, JS and cshtml are baked into the image.
 - **Real tests with git** against the local stack: `git clone http://<user>:<token>@localhost:7084/<user>/<repo>.git`, push a branch, open a pull request, merge.
+  Over SSH: add a public key under Settings → SSH keys, then `GIT_SSH_COMMAND="ssh -i <key> -o IdentitiesOnly=yes" git clone ssh://git@localhost:7022/<user>/<repo>.git`
+  (`ssh -T -p 7022 git@localhost` greets the person).
 - **Webhooks end to end:** a receiver on the machine (a few lines of Node that log `X-MatGit-Event` and check the signature), System → "Imports and webhooks in the
   local network" on, a webhook to `http://127.0.0.1:<port>/…` with a secret; push, open and comment issues, merge a pull request, watch the deliveries.
   Two MatGit instances on `localhost` (different ports) share their cookies: use `127.0.0.1` for the second one.
@@ -54,23 +61,28 @@ with "du"). Accent: rust `#9c3d12` (white text 6.8:1; dark mode links `#f0936b`)
 ```
 src/MatGit
   Program.cs                 composition root: services, cookie auth (+ MatIdentity), page routes (/owner/repo/src/**, /new/**, /pulls), git endpoints, /api/v1,
-                             platform, the queues (MailService, WebhookQueue)
+                             /internal/ssh, platform, the background services (MailService, WebhookQueue, SshServer); `--healthcheck` and `--ssh` answer
+                             before the web host is built
   Infrastructure.cs          HealthCheck (--healthcheck), Database.MigrateWithRetry, SecurityHeaders (CSP), MaintenanceService (every 6 hours: Instance.CleanUpAsync)
   Data/                      Entities.cs (User, UserSession, Owner, OrganizationMember, Repository, Collaborator, Star, Issue, PullRequest, IssueComment, Label,
-                             IssueLabel, AccessToken, Webhook, WebhookDelivery, Activity, SystemSetting), AppDbContext.cs, Migrations/
+                             IssueLabel, AccessToken, SshKey, Webhook, WebhookDelivery, Activity, SystemSetting), AppDbContext.cs, Migrations/
   Services/Git/              the machinery: GitCli (runs git: list arguments, an empty global config, no prompt, safe.directory), GitReader (refs, trees, blobs, log,
                              last commits of a folder in one walk, diffs, merge-base), GitWriter (init, commits through a temporary index, commit-tree, update-ref with
                              the old value, merge-tree, clone, import over http(s) only, fetch), DiffParser, GitNames (owner, repository, ref names, paths),
                              GitProtocol (smart HTTP), GitAuth (HTTP Basic: token or password, cached a minute), GitEndpoints (git, raw, archive, /live/suggest,
-                             /live/people), RepositoryStore (where the repositories are), AccessTokens, ActivityLog
+                             /live/people), RepositoryStore (where the repositories are), AccessTokens, ActivityLog; git over SSH: SshServer (starts and
+                             watches sshd, host keys, sshd_config, helper.json, clone addresses), SshEndpoints (/internal/ssh/keys, serve, done: only the
+                             helper), SshHelper (the verb `--ssh keys|serve` sshd runs)
   Services/Hooks/            Webhooks (THE business layer of the webhooks: manage, test, redeliver; fired by PushEvents, Issues, PullRequests; DeliverAsync signs and
                              posts one delivery), WebhookPayloads (push, issues, pull_request, issue_comment, ping), WebhookQueue (the background service: a queue
                              of delivery ids, 4 workers, a sweep every 2 minutes, DataProtection of the secrets, two HTTP clients: one that never connects to the
                              local network, checked per connection)
   Services/Api/              ApiEndpoints (/api/v1: who calls, the routes, paging with X-Total-Count and Link), ApiShapes (records of the business layer → the shapes
                              of Gitea, shared by the API and the payloads), ApiModels (the records of those shapes, snake_case)
-  Services/                  THE business layer, static classes taking a GitContext (db, store, mail, public address, webhook queue) and an Actor: Permissions (THE check),
-                             Owners, Accounts, ExternalSignIn, AccountData (GDPR), Profiles, UserAdmin, Organizations (+ People), Repositories, Collaborators,
+  Services/                  THE business layer, static classes taking a GitContext (db, store, mail, public address, webhook queue, SSH address: null while
+                             sshd does not run) and an Actor: Permissions (THE check),
+                             Owners, Accounts, ExternalSignIn, AccountData (GDPR), Profiles, UserAdmin, SshKeys (parser, fingerprints, the keys of a person,
+                             who signs in), Organizations (+ People), Repositories, Collaborators,
                              CodeBrowser, FileEditor, Issues, Labels, PullRequests, PushEvents (after every change of refs), Notifications (mails), IssueCounters,
                              Dashboard, Instance (settings, numbers, housekeeping); MarkdownRenderer, Highlighter, ActivityText; MenuService (the shell), Ui, Dates (+ Ago),
                              ListModels (toolbar, pager), ViewModels (the models of the partials)
@@ -82,12 +94,12 @@ src/MatGit
                              Edit, Members), Repo (Code, Commits, Commit, Branches, Tags, Find, FileEdit, Issues (+ pulls), IssueNew, Issue, IssueEdit, CommentEdit,
                              Pull, Compare, Labels, LabelEdit, Settings, Collaborators, Webhooks, WebhookEdit, WebhookDelivery, Fork; partials _RepoHead, _RefDialog,
                              _CommitList, _Diff, _IssueTable, _Timeline, _CommentForm, _IssueSide, _IssueTitle, _About, _SettingsTabs, _DeliveryState),
-                             Account (Login, Register, profile, Password, Tokens, Data, Logout),
+                             Account (Login, Register, profile, Password, Tokens, Keys (SSH), Data, Logout),
                              Admin (Users, Organizations, Repositories, Connections, Activity, System), Shared (_Layout, _Menu, _Toolbar, _Pager, _Empty, _Feed,
                              _RepoTable, _MemberTable, _Commands …)
   wwwroot/                   css/app.css (accent + mg-*: code, diff, Markdown, timeline), js (offline, pwa, repo, zone), sw.js (shell cache, the read pages
                              network-first with a copy; git, raw and archives never touched), manifest, robots.txt, llms.txt
-tests/MatGit.Tests           unit + git + database + git-over-HTTP + webhook + API tests
+tests/MatGit.Tests           unit + git + database + git-over-HTTP + git-over-SSH + webhook + API tests
 ```
 
 ## Conventions
@@ -98,6 +110,20 @@ Imports use `protocol.allow=never` with only http and https allowed, a password 
 local network. Internal refs: `refs/pull/<n>/head` (heads of pull requests, not pushable: `receive.hideRefs`), `refs/matgit/*` (hidden from clients).
 After every change of refs (a push, a commit of the browser, a merge, a deleted branch) `PushEvents.AfterChangeAsync` runs.
 
+**Git over SSH (OpenSSH, decided)**: the SSH server is OpenSSH's `sshd`, not a library in the app. The .NET SSH servers either lack Ed25519 (the default key of
+`ssh-keygen` today; Microsoft.DevTunnels.Ssh), are unmaintained (FxSsh) or commercial, and SSH.NET is only a client; OpenSSH takes every key people have (Ed25519,
+ECDSA, RSA with SHA-2, FIDO security keys), speaks the current key exchanges, is the most reviewed SSH server there is and gets its fixes with the image. It is
+how Gitea's image does it. How it fits: `SshServer` (a hosted service) starts `sshd -D -e` as the app's own user (no root; port 7022; `PidFile none`) once
+Kestrel listens, with host keys made once in `/data/ssh` and an `sshd_config` written at every start (only `publickey`, `AllowUsers git`, `DisableForwarding`,
+`PermitTTY no`, `AcceptEnv GIT_PROTOCOL`), and restarts it when it ends. The image names the app's user a second time as `git` (same uid, no password), so
+`git@host` signs in as the user sshd runs as. sshd knows no key: `AuthorizedKeysCommand` runs `dotnet MatGit.dll --ssh keys <dir> %t %k` (`SshHelper`, before the
+web host is built), which asks `/internal/ssh/keys` and prints `restrict,command="… --ssh serve <dir> <key id>" <key>`. The forced command asks
+`/internal/ssh/serve` (the key's person, `Repositories.FindAsync`, `RepoView.CanWrite` for `git-receive-pack`, a key that only reads never pushes; the refs before
+a push are kept under a ticket), then runs git itself with the channel as its input and output (no pack passes through the app), and after a push calls
+`/internal/ssh/done` (`PushEvents.AfterChangeAsync`, like git over HTTP). `/internal/ssh/*` answers only on a loopback local address with the secret of this
+start (`/data/ssh/helper.json`, 0600, new at every start); else 404. The price: a helper process per check (~0.2 s; sshd asks twice per key) and the SSH test
+runs only where sshd is. Development (`dotnet run`, the tests) has `Ssh:Enabled` false; `Ssh:Port`, `User`, `Helper`, `Daemon` are configuration for tests.
+
 **Database (PostgreSQL)**: tables PascalCase and singular, key always `Id` BIGINT, every record has `CreateDate/CreateUserId/UpdateDate/UpdateUserId` (filled by
 `AppDbContext.SaveChanges`), `UpdateState` (0 deleted, 1 created, 2 updated) for soft delete (`User`, `Owner`, `Repository`, `Issue`, `IssueComment`): a deleted
 owner or repository frees its name (filtered unique indexes). A `Token` (uuid) where a key is a security feature (`UserSession`, `AccessToken`).
@@ -105,7 +131,8 @@ owner or repository frees its name (filtered unique indexes). A `Token` (uuid) w
 **Security**: every page and every git call goes through `Permissions` (repository: owner and administrators Admin, organization members their level,
 collaborators theirs, everybody Read on a public repository of a public owner; a read-only token never more than Read); what may not be seen answers 404 (git: 401
 without credentials, so git asks for them). The business layer checks again what the page checked (`RepoView.CanWrite`, `CanAdmin`). Markdown has no HTML of
-its author and only safe links; raw files are served with a sandboxing CSP and `nosniff`. Access tokens are kept as SHA-256 only and shown once.
+its author and only safe links; raw files are served with a sandboxing CSP and `nosniff`. Access tokens are kept as SHA-256 only and shown once. SSH keys are
+public: kept as they are, a fingerprint belongs to one person (unique), a pasted private key is refused and not shown back.
 A read-only token never changes anything: `Issues.CanOpen` and `Permissions.RepositoryOwnersAsync` refuse it, and the API refuses every change with it (403).
 
 **Webhooks**: a change of the business layer fires them after it is saved (`Webhooks.PushAsync`, `IssueAsync`, `CommentAsync`); firing never throws into the

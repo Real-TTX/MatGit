@@ -4,15 +4,17 @@
 
 A **Git server of your own** with a web interface – an alternative to Gitea, built like every app of the Mat family:
 
-- **Repositories** of people and organizations: clone and push over HTTPS (the smart HTTP protocol of git, versions 0, 1 and 2), public and private ones,
+- **Repositories** of people and organizations: clone and push over HTTPS (the smart HTTP protocol of git, versions 0, 1 and 2) or **SSH** (OpenSSH, port 7022,
+  with the keys of the people), public and private ones,
   empty, with a first README and `.gitignore`, or **imported** from GitHub, GitLab, Gitea or any https address. Forks, stars, archived repositories.
 - **Code** in the browser: folders with the last commit of each entry and the README, files with line numbers and highlighting, Markdown rendered, pictures,
   the history of a ref or a path, commits with their diff, branches (ahead / behind the default branch), tags, archives (ZIP, tar.gz), *Go to file*.
   Files are **edited, created, renamed and deleted in the browser**, on a branch or on a new branch for a pull request.
 - **Issues** with labels, an assignee and a conversation in Markdown; **pull requests** from a branch or a fork, with their commits and files, checked for
   conflicts without a work tree, merged as a merge commit, squashed or fast-forwarded. A pull request merged on a machine and pushed is recognised as merged.
-- **People**: organizations whose members read, write or administer all their repositories, collaborators per repository, **access tokens** for git (read only,
-  or read and write; with an end date), sign-in through **MatIdentity**, mails about issues and pull requests through **MatSMTP**.
+- **People**: organizations whose members read, write or administer all their repositories, collaborators per repository, **access tokens** for git over HTTPS
+  and the API (read only, or read and write; with an end date), **SSH keys** for git over SSH (Ed25519, ECDSA, RSA, security keys; read only, or read and write),
+  sign-in through **MatIdentity**, mails about issues and pull requests through **MatSMTP**.
 - **Webhooks** per repository for CI systems and other services: pushes, issues, pull requests and comments as JSON in the shapes of Gitea (close to GitHub),
   signed with HMAC-SHA256, delivered in the background, every delivery kept 30 days with its request and answer, a test and *Send again*.
 - A **REST API** under `/api/v1`, modelled on the Gitea API, so tools such as `tea` work: the person, repositories, branches, labels, issues with comments,
@@ -46,7 +48,7 @@ English and German, a PWA (installable, the pages seen last stay readable offlin
 ## Start
 
 ```bash
-docker compose up -d          # docker-compose.yml: MatGit and PostgreSQL, port 7084
+docker compose up -d          # docker-compose.yml: MatGit and PostgreSQL, port 7084 (web, git over HTTP) and 7022 (git over SSH)
 ```
 
 Open <http://localhost:7084>: the first account that registers is the administrator (its user name is the first part of the addresses of its repositories).
@@ -61,6 +63,20 @@ Git asks for a user name and a password: your **user name** and an **access toke
 people who sign in through MatIdentity need a token). On another host put MatGit behind a TLS proxy (Matcad, Caddy, Traefik …) and set its public address
 (Administration → System, or `MAT_PUBLIC_URL`): the clone addresses and the links in mails use it.
 
+### Git over SSH
+
+Add the public key of your machine under **Settings → SSH keys** (`cat ~/.ssh/id_ed25519.pub`; no key yet: `ssh-keygen -t ed25519`), then:
+
+```bash
+ssh -T -p 7022 git@localhost                                   # "Hi <user>! …": the key works (there is no shell)
+git clone ssh://git@localhost:7022/<user>/<repository>.git
+```
+
+The SSH server is OpenSSH's `sshd`, started by MatGit itself in the container: as the app's own user (no root), on port 7022, with its own host keys in the
+volume (`/data/ssh`, made at the first start; their fingerprints are on the page SSH keys). Only keys sign in, no password; the user is always `git`, the key says
+who it is. A key that only reads clones and pulls. When people reach SSH at another port (22 behind a router, `"22:7022"` in the compose file), set it on
+Administration → System → Repositories: the clone addresses show it (`git@host:owner/repo.git` on port 22).
+
 ### Addresses
 
 | Address | What |
@@ -68,6 +84,7 @@ people who sign in through MatIdentity need a token). On another host put MatGit
 | `/{owner}` | a person or an organization with its repositories (`?tab=members`) |
 | `/{owner}/{repo}` | the code of the default branch; `/src/{ref}/{path}` a folder or a file at a branch, a tag or a commit |
 | `/{owner}/{repo}.git` | git: `info/refs`, `git-upload-pack` (clone, fetch), `git-receive-pack` (push) |
+| `ssh://git@{host}:7022/{owner}/{repo}.git` | git over SSH (the same two services) |
 | `/{owner}/{repo}/raw/{ref}/{path}`, `/archive/{ref}.zip` | a file as it is, an archive |
 | `/{owner}/{repo}/commits/{ref}`, `/commit/{id}`, `/branches`, `/tags` | history, a commit, branches, tags |
 | `/{owner}/{repo}/issues`, `/pulls`, `/labels`, `/compare` | issues, pull requests, labels, a new pull request |
@@ -77,7 +94,8 @@ people who sign in through MatIdentity need a token). On another host put MatGit
 
 Who may do what: everybody reads a public repository of a public owner (unless the installation asks everybody to sign in); a private one only the people with
 access. **Read** clones and opens issues, **Write** also pushes, merges and manages issues, **Admin** also changes the settings, the collaborators and deletes. The
-owner of a repository and the administrators of the installation may everything; a token that only reads never pushes; an archived repository is read only.
+owner of a repository and the administrators of the installation may everything; a token or a key that only reads never pushes; an archived repository is
+read only.
 
 ## Webhooks
 
@@ -144,15 +162,16 @@ No variable is required. All of these are optional and set by Mattiverse when it
 | `MATSMTP_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`, `_FROM`, `_TLS` | mail through MatSMTP |
 
 Administration → System: open sign-up, *visible only after sign-in*, whether people create organizations, the public address, the default branch of new
-repositories, imports and webhooks in the local network (off by default, so nobody makes MatGit read or call the services next to it), the housekeeping
-(`git gc --auto`, sizes, deliveries of webhooks older than 30 days).
+repositories, imports and webhooks in the local network (off by default, so nobody makes MatGit read or call the services next to it), the SSH port of the clone
+addresses, the housekeeping (`git gc --auto`, sizes, deliveries of webhooks older than 30 days).
 
 ## Development
 
 - `./scripts/redeploy.ps1` (or `.sh`) rebuilds the image and starts `docker-compose.local.yml`: the app on <http://localhost:7084>, pgAdmin on <http://localhost:7085>,
   PostgreSQL on `localhost:7086`. `-Clean` starts with empty volumes.
 - `dotnet build MatGit.slnx`, `dotnet test`: the git tests run everywhere (they need `git` 2.38 or later); the database, repository, webhook, API and
-  git-over-HTTP tests run with `MATGIT_TEST_DB`, an administrator connection string of a PostgreSQL.
+  git-over-HTTP tests run with `MATGIT_TEST_DB`, an administrator connection string of a PostgreSQL; the git-over-SSH test also needs OpenSSH's server
+  (`/usr/sbin/sshd`, Linux, not as root). `dotnet run` (Development) starts no SSH server (`Ssh:Enabled`).
 - Compose files: `docker-compose.yml` (release, `:latest`), `docker-compose.dev.yml` (nightly, with pgAdmin), `docker-compose.local.yml` (built here, with pgAdmin).
 - Versions: release `<major>.<minor>.<build>-<date>` (branch `main`), nightly `nightly-<build>-<date>` (branch `dev`), local `local-<date>`; the GitHub action builds,
   tests and pushes `ghcr.io/real-ttx/matgit` for both branches (amd64 and arm64).

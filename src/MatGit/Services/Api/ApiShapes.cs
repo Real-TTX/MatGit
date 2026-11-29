@@ -149,6 +149,7 @@ public static class ApiShapes
         HtmlUrl = Root(c) + r.Url,
         Url = $"{ApiRoot(c)}/repos/{r.FullName}",
         CloneUrl = $"{Root(c)}{r.Url}.git",
+        SshUrl = c.SshUrlOf(r.FullName),
         Website = r.Website ?? string.Empty,
         StarsCount = r.Stars,
         ForksCount = r.Forks,

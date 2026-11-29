@@ -30,6 +30,24 @@ public sealed class CodeModel(IMemoryCache cache) : RepoPageModel
 
     public string CloneUrl => $"{BaseUrl.TrimEnd('/')}{Repo.Url}.git";
 
+    /// <summary>The clone address over SSH (<c>ssh://git@host:7022/owner/repo.git</c>), or null while git over SSH does not run.</summary>
+    public string? SshCloneUrl => Git.Ssh is null ? null : Git.SshUrlOf(Repo.FullName);
+
+    /// <summary>The clone addresses to copy: HTTPS, and SSH when it runs.</summary>
+    public List<(string Label, string Command)> CloneCommands
+    {
+        get
+        {
+            var list = new List<(string, string)> { (Localization.Text.T("Code.CloneHttps"), CloneUrl) };
+            if (SshCloneUrl is not null)
+            {
+                list.Add((Localization.Text.T("Code.CloneSsh"), SshCloneUrl));
+            }
+
+            return list;
+        }
+    }
+
     public async Task<IActionResult> OnGetAsync()
     {
         var ct = HttpContext.RequestAborted;

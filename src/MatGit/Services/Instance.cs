@@ -15,14 +15,14 @@ public sealed record InstanceSnapshot(int Users, int Admins, int Organizations, 
 /// while it is set (then <see cref="PublicUrlFixed"/>), else the stored one.
 /// </summary>
 public sealed record SystemSettings(bool RegistrationOpen, string? PublicUrl, bool PublicUrlFixed, bool RequireSignIn, bool UsersCreateOrganizations, string DefaultBranch,
-    bool ImportFromLocalNetwork, DateTime? LastMaintenance);
+    bool ImportFromLocalNetwork, DateTime? LastMaintenance, int? SshPort = null);
 
 /// <summary>What the housekeeping did.</summary>
 public sealed record CleanUpResult(int Sessions, int Repositories, int Deliveries = 0);
 
-/// <summary>A change of the settings of the system: <c>null</c> leaves a value as it is.</summary>
+/// <summary>A change of the settings of the system: <c>null</c> leaves a value as it is; <see cref="SshPort"/> 0 clears it (the port sshd listens on again).</summary>
 public sealed record SettingsChange(bool? RegistrationOpen = null, string? PublicUrl = null, bool? RequireSignIn = null, bool? UsersCreateOrganizations = null,
-    string? DefaultBranch = null, bool? ImportFromLocalNetwork = null);
+    string? DefaultBranch = null, bool? ImportFromLocalNetwork = null, int? SshPort = null);
 
 /// <summary>
 /// The installation as a whole: its numbers, the settings of the system, the state of the database and of the volume, and the housekeeping (ended sessions,
@@ -109,7 +109,7 @@ public static class Instance
     {
         var s = await SettingsStore.LoadAsync(db, ct);
         return new SystemSettings(s.RegistrationOpen, PublicUrlOf(s, platform), platform.AppPublicUrl is not null, s.RequireSignIn, s.UsersCreateOrganizations, s.DefaultBranch,
-            s.ImportFromLocalNetwork, s.LastMaintenanceDate);
+            s.ImportFromLocalNetwork, s.LastMaintenanceDate, s.SshPort);
     }
 
     /// <summary>
@@ -140,7 +140,17 @@ public static class Instance
             return ("DefaultBranch", Text.T("Repos.Branch.Invalid"));
         }
 
+        if (change.SshPort is < 0 or > 65535)
+        {
+            return ("SshPort", Text.T("System.SshPort.Invalid"));
+        }
+
         var s = await SettingsStore.LoadAsync(db, ct);
+        if (change.SshPort is { } port)
+        {
+            s.SshPort = port == 0 ? null : port;
+        }
+
         s.RegistrationOpen = change.RegistrationOpen ?? s.RegistrationOpen;
         if (publicUrl is not null)
         {

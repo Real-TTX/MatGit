@@ -2,6 +2,7 @@
 #   docker compose up -d        ->  http://localhost:7084
 # The first account that registers is the administrator. Then New repository, or push an existing one.
 # git talks to the same port: git clone http://localhost:7084/<owner>/<repository>.git (user name and an access token; on another host put MatGit behind a TLS proxy).
+# git over SSH is port 7022: git clone ssh://git@localhost:7022/<owner>/<repository>.git (add your public key under Settings -> SSH keys).
 # No variable is needed: MatGit does its whole job without them. Mattiverse connects the rest by itself (see README); without it, these are optional
 # under "environment:" of web:
 #   MAT_PUBLIC_URL                public address (clone addresses, links in mails); fixed on Administration -> System while set
@@ -16,6 +17,7 @@ services:
     restart: unless-stopped
     ports:
       - "7084:7084"
+      - "7022:7022"
     volumes:
       - web-data:/data
     depends_on:

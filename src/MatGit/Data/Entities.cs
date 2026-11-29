@@ -542,6 +542,33 @@ public sealed class WebhookDelivery : Entity
     public DateTime? DeliveredDate { get; set; }
 }
 
+/// <summary>
+/// A public SSH key of a person: git over SSH signs in with it (<c>Services/SshKeys</c>). The key is kept as OpenSSH writes it (its type and the base64 of its
+/// blob); its <see cref="Fingerprint"/> (SHA-256, as <c>ssh-keygen -l</c> shows it) is unique, so a key belongs to one person.
+/// </summary>
+public sealed class SshKey : Entity
+{
+    public long UserId { get; set; }
+
+    public User? User { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary><c>ssh-ed25519</c>, <c>ecdsa-sha2-nistp256</c>, <c>ssh-rsa</c>, <c>sk-ssh-ed25519@openssh.com</c> …</summary>
+    public string KeyType { get; set; } = string.Empty;
+
+    /// <summary>The key itself: the base64 of its blob (the second part of a line of <c>authorized_keys</c>).</summary>
+    public string PublicKey { get; set; } = string.Empty;
+
+    /// <summary><c>SHA256:</c> and the base64 of the hash of the blob, without padding.</summary>
+    public string Fingerprint { get; set; } = string.Empty;
+
+    /// <summary>What git with this key may: read and write (as the person may), or only read.</summary>
+    public TokenScope Scope { get; set; } = TokenScope.Write;
+
+    public DateTime? LastUsedDate { get; set; }
+}
+
 /// <summary>What happened (pushed, created, opened, merged …): the feed of the overview and the log of the administration. Never a secret.</summary>
 public sealed class Activity : Entity
 {
@@ -585,6 +612,9 @@ public sealed class SystemSetting : Entity
 
     /// <summary>An import may read from addresses in the local network (off: only addresses on the internet, so nobody reads the services next to MatGit).</summary>
     public bool ImportFromLocalNetwork { get; set; }
+
+    /// <summary>The port of SSH in the clone addresses, when people reach it at another one than MatGit listens on (22 behind a router); null = that one.</summary>
+    public int? SshPort { get; set; }
 
     public DateTime? LastMaintenanceDate { get; set; }
 }
