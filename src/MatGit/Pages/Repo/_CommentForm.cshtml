@@ -1,0 +1,36 @@
+@model (RepoView Repo, IssueView Issue, string Action)
+@*
+    The comment at the end of a conversation: the text, Comment, and Close (or Reopen) for the author and people who may write, which also posts the text when there is one.
+    A visitor sees the way to sign in instead.
+*@
+@inject CurrentUser Me
+@{
+    var i = Model.Issue;
+}
+@if (i.CanComment)
+{
+    <form class="mat-form mg-comment-form" method="post" asp-antiforgery="true" action="@Model.Action" novalidate>
+        <div class="mat-card">
+            <div class="mat-card__body mat-form">
+                <mg-field name="Body" id="comment-body" kind="textarea" label="@L["Issues.AddComment"]" rows="6" full hint="@L["Common.Markdown"]" />
+            </div>
+        </div>
+        <div class="mat-btn-row">
+            <button type="submit" class="mat-btn mat-btn--primary">@Ui.Icon("message-square")<span>@L["Issues.Comment"]</span></button>
+            @if (i.CanChangeState && !(i.IsClosed && ViewData["NoReopen"] is true))
+            {
+                <button type="submit" class="mat-btn mat-btn--secondary" name="close" value="@(i.IsClosed ? "false" : "true")" formnovalidate>@Ui.Icon(i.IsClosed ? "refresh" : "issue-closed")<span>@L[i.IsClosed ? "Issues.Reopen" : "Issues.Close"]</span></button>
+            }
+        </div>
+    </form>
+}
+else if (!Me.IsAuthenticated)
+{
+    <div class="mat-actions">
+        <a class="mat-btn mat-btn--primary" href="/Account/Login?returnUrl=@Uri.EscapeDataString(Context.Request.Path)">@Ui.Icon("login")<span>@L["Issues.SignInToComment"]</span></a>
+    </div>
+}
+else if (Model.Repo.IsArchived)
+{
+    <p class="mg-muted">@L["Repos.Archived.ReadOnly"]</p>
+}

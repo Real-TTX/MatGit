@@ -1,0 +1,89 @@
+@model TimelineModel
+@*
+    The conversation of an issue or a pull request: the opening text first, then every comment as a card and every event (closed, reopened, merged, renamed, assigned,
+    labels, pushed) as a line with its icon and words. A comment its author (or an administrator) may change has Edit at its foot.
+*@
+@{
+    var r = Model.Repo;
+    var i = Model.Issue;
+    var kind = i.IsPull ? "pulls" : "issues";
+    string Who(string? name) => name ?? Localization.Text.T("Issues.Ghost");
+}
+<ol class="mg-timeline">
+    <li class="mg-timeline__item">
+        <article class="mat-card mg-comment" aria-labelledby="comment-0-head">
+            <div class="mat-card__head mg-comment__head" id="comment-0-head">
+                <span class="mat-avatar mat-avatar--sm" aria-hidden="true">@Ui.Initials(i.AuthorDisplay ?? "?")</span>
+                @if (i.AuthorName is not null) { <a href="/@i.AuthorName"><strong>@i.AuthorName</strong></a> } else { <strong>@Who(null)</strong> }
+                <span class="mg-muted">@L["Issues.OpenedAgo", Ago.Of(i.Created, Model.Zone)]</span>
+                @if (i.Updated > i.Created.AddMinutes(1))
+                {
+                    <span class="mg-muted">· @L["Issues.Edited"]</span>
+                }
+            </div>
+            <div class="mat-card__body">
+                @if (string.IsNullOrWhiteSpace(i.Body))
+                {
+                    <p class="mg-muted">@L["Issues.NoText"]</p>
+                }
+                else
+                {
+                    <div class="mg-markdown">@Html.Raw(i.BodyHtml)</div>
+                }
+            </div>
+        </article>
+    </li>
+    @foreach (var c in Model.Timeline)
+    {
+        if (c.Kind == CommentKind.Comment)
+        {
+            <li class="mg-timeline__item" id="comment-@c.Id">
+                <article class="mat-card mg-comment" aria-labelledby="comment-@c.Id-head">
+                    <div class="mat-card__head mg-comment__head" id="comment-@c.Id-head">
+                        <span class="mat-avatar mat-avatar--sm" aria-hidden="true">@Ui.Initials(c.AuthorDisplay ?? "?")</span>
+                        @if (c.AuthorName is not null) { <a href="/@c.AuthorName"><strong>@c.AuthorName</strong></a> } else { <strong>@Who(null)</strong> }
+                        <a class="mg-muted" href="#comment-@c.Id"><time datetime="@c.Created.ToString("o")" title="@Dates.Stamp(c.Created, Model.Zone)">@Ago.Of(c.Created, Model.Zone)</time></a>
+                        @if (c.Updated > c.Created.AddMinutes(1))
+                        {
+                            <span class="mg-muted">· @L["Issues.Edited"]</span>
+                        }
+                        @if (c.CanEdit)
+                        {
+                            <span class="mat-toolbar__spacer"></span>
+                            <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/@kind/@i.Number/comments/@c.Id" aria-label="@L["Issues.EditComment"]" data-tip="@L["Common.Edit"]">@Ui.Icon("edit")</a>
+                        }
+                    </div>
+                    <div class="mat-card__body"><div class="mg-markdown">@Html.Raw(c.BodyHtml)</div></div>
+                </article>
+            </li>
+        }
+        else
+        {
+            var (icon, text) = c.Kind switch
+            {
+                CommentKind.Closed => ("issue-closed", L["Timeline.Closed", Who(c.AuthorName)].Value),
+                CommentKind.Reopened => ("issue", L["Timeline.Reopened", Who(c.AuthorName)].Value),
+                CommentKind.Merged => ("merge", L["Timeline.Merged", Who(c.AuthorName), c.Detail is { Length: >= 8 } m ? m[..8] : c.Detail ?? string.Empty].Value),
+                CommentKind.Renamed => ("edit", L["Timeline.Renamed", Who(c.AuthorName), c.Detail ?? string.Empty].Value),
+                CommentKind.Assigned => ("user", L["Timeline.Assigned", Who(c.AuthorName), c.Detail ?? string.Empty].Value),
+                CommentKind.Unassigned => ("user", L["Timeline.Unassigned", Who(c.AuthorName)].Value),
+                CommentKind.Labeled => ("tag", string.IsNullOrEmpty(c.Detail) ? L["Timeline.LabelsCleared", Who(c.AuthorName)].Value : L["Timeline.Labeled", Who(c.AuthorName), c.Detail].Value),
+                CommentKind.Pushed => ("commit", L["Timeline.Pushed", Who(c.AuthorName), (c.Detail ?? "0").Split('|')[0]].Value),
+                _ => ("info", string.Empty),
+            };
+            <li class="mg-timeline__event">
+                <span class="mg-timeline__icon">@Ui.Icon(icon)</span>
+                <span>@text</span>
+                @if (c.Kind == CommentKind.Merged && c.Detail is { Length: > 0 } merged)
+                {
+                    <a class="mat-mono" href="@r.Url/commit/@merged">@merged[..Math.Min(8, merged.Length)]</a>
+                }
+                else if (c.Kind == CommentKind.Pushed && c.Detail?.Split('|') is { Length: 2 } pushed)
+                {
+                    <a class="mat-mono" href="@r.Url/commit/@pushed[1]">@pushed[1][..Math.Min(8, pushed[1].Length)]</a>
+                }
+                <time class="mg-muted" datetime="@c.Created.ToString("o")">@Ago.Of(c.Created, Model.Zone)</time>
+            </li>
+        }
+    }
+</ol>

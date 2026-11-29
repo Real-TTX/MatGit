@@ -1,0 +1,6 @@
+@model (RepoView Repo, string Active)
+@* the areas of the settings of a repository (tabs): General and Collaborators *@
+<mg-tabs label="@L["Repos.Tab.Settings"]">
+    <mg-tab href="@Model.Repo.Url/settings" active="@(Model.Active == "general")">@L["Repos.Settings.General"]</mg-tab>
+    <mg-tab href="@Model.Repo.Url/settings/collaborators" active="@(Model.Active == "collaborators")">@L["Collaborators.Title"]</mg-tab>
+</mg-tabs>

@@ -1,0 +1,279 @@
+/* ==========================================================================
+   MatGit: the colour of the app, and the few styles that only this app has (prefix mg-): the code view, the diff, Markdown, the timeline.
+   Everything else is the toolkit (matui.css). The only literal colours here are the accent's; the code and the diff use the tokens of the toolkit.
+   ========================================================================== */
+
+/* The accent: a rust (white text 6.8:1), a nod to the colour of git. Links use it too; on dark surfaces a light rust. */
+[data-app="matgit"] { --mat-app-accent: #9c3d12; --mat-app-accent-text: #9c3d12; }
+:root[data-theme="dark"][data-app="matgit"] { --mat-app-accent-text: #f0936b; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]):not([data-theme="dark"])[data-app="matgit"] { --mat-app-accent-text: #f0936b; } }
+
+/* ---- Small helpers -------------------------------------------------------------------------------------------------- */
+.mg-muted { color: var(--mat-text-muted); }
+.mg-danger { color: var(--mat-danger-text); }
+.mg-block, .mg-block-line { display: block; }
+.mg-inline { display: inline-flex; vertical-align: middle; margin-left: var(--mat-space-2); }
+.mg-ml { margin-left: var(--mat-space-2); }
+.mg-mt { margin-top: var(--mat-gap, 16px); }
+.mg-center { justify-content: center; }
+.mg-nowrap { white-space: nowrap; }
+.mg-clip { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.mg-name { display: inline-flex; align-items: center; gap: var(--mat-space-2); font-weight: 560; min-width: 0; }
+.mg-name > span { min-width: 0; overflow-wrap: anywhere; }
+.mg-person { display: inline-flex; align-items: center; gap: var(--mat-space-2); color: inherit; text-decoration: none; }
+.mg-person:hover strong, .mg-person:hover span { text-decoration: underline; }
+.mg-pills { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mat-space-1); }
+.mg-pills .mat-pill .mat-icon { width: 12px; height: 12px; }
+.mg-stack { display: flex; flex-direction: column; gap: var(--mat-space-3); }
+.mg-stack > * { margin: 0; }
+.mg-h3 { margin: 0; font-size: var(--mat-fs-md); }
+.mg-pre { margin: 0; overflow: auto; padding: var(--mat-space-3); border: 1px solid var(--mat-border); border-radius: var(--mat-radius); background: var(--mat-surface-2);
+  font-family: var(--mat-mono); font-size: var(--mat-fs-xs); line-height: 1.55; white-space: pre; }
+.mg-flush { padding: 0; }
+.mg-digest { font-family: var(--mat-mono); font-size: var(--mat-fs-xs); overflow-wrap: anywhere; }
+.mg-path { overflow-wrap: anywhere; }
+.mg-kv-tight dt { display: inline-flex; align-items: center; gap: var(--mat-space-1); }
+.mg-kv-tight dt .mat-icon { width: 14px; height: 14px; color: var(--mat-text-muted); }
+.mg-kv-stack { grid-template-columns: minmax(0, 1fr); }
+.mg-kv-stack dt { margin-top: var(--mat-space-2); }
+.mg-folder-icon { color: var(--mat-accent-text); }
+
+/* the version in the menu is a link to the About page: it looks like the text it was */
+.mat-nav__version a { color: inherit; text-decoration: none; }
+.mat-nav__version a:hover, .mat-nav__version a:focus-visible { color: var(--mat-accent-text); text-decoration: underline; }
+
+/* a visitor: Sign in where the user would be */
+.mg-signin { flex: 1 1 auto; justify-content: center; }
+
+/* a title of a card with its icon: the icon keeps its distance */
+.mat-card__title:has(> .mat-icon) { display: inline-flex; align-items: center; gap: var(--mat-space-2); }
+
+/* a section of a page: a title with its icon above cards or a table */
+.mg-section { display: flex; flex-direction: column; gap: var(--mat-space-3); margin-block: var(--mat-gap, 16px); }
+.mg-section__title { display: flex; align-items: center; gap: var(--mat-space-2); margin: 0; font-size: var(--mat-fs-md); }
+.mg-section__title .mat-icon { color: var(--mat-text-muted); }
+
+/* a tab with an icon and a count */
+.mat-tab { display: inline-flex; align-items: center; gap: var(--mat-space-2); }
+.mat-tab .mat-icon { width: 16px; height: 16px; }
+.mat-tab .mat-badge:empty { display: none; }
+
+/* ---- The About page ------------------------------------------------------------------------------------------------- */
+.mg-about { display: grid; gap: var(--mat-space-4); }
+.mg-about__head { display: flex; align-items: center; gap: var(--mat-space-4); }
+.mg-about__head h2 { margin: 0; }
+.mg-about__head p { margin: 0; color: var(--mat-text-muted); }
+
+/* ---- The start page for visitors ----------------------------------------------------------------------------------- */
+.mg-landing { max-width: 960px; margin-inline: auto; }
+.mg-hero { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--mat-space-3); padding: var(--mat-space-8) var(--mat-space-4) var(--mat-space-6); }
+.mg-hero h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); }
+.mg-hero__lead { max-width: 60ch; margin: 0; color: var(--mat-text-muted); font-size: var(--mat-fs-lg); }
+.mg-hero__actions { justify-content: center; flex-wrap: wrap; }
+.mg-features { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--mat-space-4); width: 100%; padding: 0 var(--mat-space-4) var(--mat-space-6); }
+.mg-features h2 { display: flex; align-items: center; gap: var(--mat-space-2); margin: 0 0 var(--mat-space-2); font-size: var(--mat-fs-md); }
+.mg-features p { margin: 0; color: var(--mat-text-muted); }
+
+/* the language switch (EN / DE) under the card of the pages without a menu */
+.mg-auth-foot { display: flex; flex-direction: column; align-items: center; gap: var(--mat-space-2); }
+.mg-lang { margin: 0; }
+.mg-lang .mat-seg__btn { min-width: 44px; }
+
+/* the word mark at the top of the menu: the light one on light surfaces, the dark one in dark mode (explicit, or the system's while the theme is "system") */
+.mg-brandmark { display: block; height: 40px; width: auto; }
+.mg-brandmark--dark { display: none; }
+:root[data-theme="dark"] .mg-brandmark--light { display: none; }
+:root[data-theme="dark"] .mg-brandmark--dark { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .mg-brandmark--light { display: none; }
+  :root:not([data-theme="light"]):not([data-theme="dark"]) .mg-brandmark--dark { display: block; }
+}
+
+/* ---- The head of a repository and of an owner ---------------------------------------------------------------------- */
+.mg-repo-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mat-space-1) var(--mat-space-2); overflow-wrap: anywhere; }
+.mg-repo-title a { color: inherit; text-decoration: none; }
+.mg-repo-title a:hover, .mg-repo-title a:focus-visible { color: var(--mat-accent-text); text-decoration: underline; }
+.mg-repo-title a:last-child { font-weight: 700; }
+.mg-repo-title__icon { color: var(--mat-text-muted); }
+.mg-repo-title__sep { color: var(--mat-text-faint); font-weight: 400; }
+.mg-repo-head .mg-pills { margin-top: var(--mat-space-2); }
+.mg-owner-head { display: flex; align-items: flex-start; gap: var(--mat-space-4); }
+.mg-owner-head h1 small { font-weight: 400; font-size: var(--mat-fs-lg); }
+.mg-owner-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mat-space-2) var(--mat-space-4); margin: var(--mat-space-2) 0 0; }
+.mg-owner-facts .mg-name { font-weight: 400; }
+.mg-owner-facts .mat-icon { width: 14px; height: 14px; color: var(--mat-text-muted); }
+
+/* ---- The code ------------------------------------------------------------------------------------------------------ */
+.mg-code-tools { flex-wrap: wrap; }
+.mg-ref-btn .mat-mono { max-width: 18rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mat-space-1); min-width: 0; font-family: var(--mat-mono); font-size: var(--mat-fs-sm); }
+.mg-path a:last-child { font-weight: 700; color: var(--mat-text); }
+.mg-path span { color: var(--mat-text-faint); }
+.mg-find { margin: 0; }
+.mg-ref-filter { margin-bottom: var(--mat-space-3); }
+.mg-ref-list { max-height: 60vh; overflow: auto; }
+.mg-ref-list .mat-item__main[aria-current="true"] { background: var(--mat-accent-soft); }
+
+.mg-lastcommit { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mat-space-2); padding: var(--mat-space-2) var(--mat-space-3); border: 1px solid var(--mat-border);
+  border-radius: var(--mat-radius); background: var(--mat-surface-2); font-size: var(--mat-fs-sm); }
+.mg-lastcommit--file { border-width: 0 0 1px; border-radius: 0; }
+.mg-commit-subject { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; }
+.mg-lastcommit .mg-commit-subject { flex: 1 1 12rem; }
+
+.mg-file { overflow: hidden; }
+.mg-file__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--mat-space-2); }
+.mg-file__meta { display: inline-flex; flex-wrap: wrap; gap: var(--mat-space-3); font-size: var(--mat-fs-xs); }
+.mg-file__body { min-width: 0; }
+.mg-image { display: flex; justify-content: center; padding: var(--mat-space-4); background: var(--mat-surface-2); }
+.mg-image img { max-width: 100%; height: auto; }
+.mg-btn-row { margin-top: var(--mat-gap, 16px); }
+
+/* the lines of a file (and of a diff): numbers in their own column that is not copied with the code, the text in the mono font, scrolled sideways inside */
+.mg-code { overflow: auto; max-height: none; background: var(--mat-surface); }
+.mg-code:focus-visible { outline: 2px solid var(--mat-focus-ring); outline-offset: -2px; }
+.mg-code__table { width: 100%; border-collapse: collapse; font-family: var(--mat-mono); font-size: var(--mat-fs-xs); line-height: 1.6; tab-size: 4; }
+.mg-code__table td { padding: 0 var(--mat-space-3); vertical-align: top; }
+.mg-ln { width: 1%; min-width: 3.5em; color: var(--mat-text-faint); text-align: right; white-space: nowrap; user-select: none; border-right: 1px solid var(--mat-border); }
+.mg-ln a { color: inherit; text-decoration: none; }
+.mg-ln a:hover, .mg-ln a:focus-visible { color: var(--mat-accent-text); }
+.mg-code__text { white-space: pre; }
+.mg-code__table tr:target { background: var(--mat-accent-soft); }
+.mg-code__table tr:target .mg-ln { color: var(--mat-accent-text); }
+
+/* the colours of the highlighter (tokens of the toolkit: they follow light, dark and the schemes) */
+.mg-tk-k { color: var(--mat-info-text); font-weight: 600; }
+.mg-tk-s { color: var(--mat-success-text); }
+.mg-tk-c { color: var(--mat-text-muted); font-style: italic; }
+.mg-tk-n { color: var(--mat-warning-text); }
+.mg-tk-t { color: var(--mat-danger-text); }
+.mg-tk-a { color: var(--mat-warning-text); }
+.mg-tk-f { color: var(--mat-accent-text); }
+.mg-tk-p { color: var(--mat-text-muted); }
+
+/* ---- A diff -------------------------------------------------------------------------------------------------------- */
+.mg-diff { display: flex; flex-direction: column; gap: var(--mat-space-3); margin-top: var(--mat-gap, 16px); }
+.mg-diff__sum { display: flex; flex-wrap: wrap; gap: var(--mat-space-2); margin: 0; font-weight: 600; }
+.mg-add { color: var(--mat-success-text); font-family: var(--mat-mono); }
+.mg-del { color: var(--mat-danger-text); font-family: var(--mat-mono); }
+.mg-diff__file { overflow: hidden; }
+.mg-diff__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mat-space-2); }
+.mg-diff__path { flex: 1 1 14rem; min-width: 0; margin: 0; font-size: var(--mat-fs-sm); font-weight: 600; overflow-wrap: anywhere; }
+.mg-diff__nums { font-size: var(--mat-fs-xs); }
+.mg-diff__note { margin: 0; padding: var(--mat-space-3) var(--mat-space-4); color: var(--mat-text-muted); }
+.mg-hunk td { padding-block: var(--mat-space-1); background: var(--mat-surface-2); color: var(--mat-text-muted); }
+.mg-line--add td { background: var(--mat-success-bg); }
+.mg-line--del td { background: var(--mat-danger-bg); }
+.mg-sign { display: inline-block; width: 1.25em; color: var(--mat-text-faint); user-select: none; }
+.mg-line--add .mg-sign { color: var(--mat-success-text); }
+.mg-line--del .mg-sign { color: var(--mat-danger-text); }
+
+/* ---- Markdown (README, issues, comments): the text of the author, set like a page of the toolkit ------------------- */
+.mg-markdown { min-width: 0; overflow-wrap: anywhere; line-height: var(--mat-lh); }
+.mg-markdown--file { padding: var(--mat-space-4) var(--mat-space-5); }
+.mg-markdown > :first-child { margin-top: 0; }
+.mg-markdown > :last-child { margin-bottom: 0; }
+.mg-markdown h1, .mg-markdown h2 { padding-bottom: var(--mat-space-1); border-bottom: 1px solid var(--mat-border); }
+.mg-markdown h1 { font-size: var(--mat-fs-2xl); }
+.mg-markdown h2 { font-size: var(--mat-fs-xl); }
+.mg-markdown h3 { font-size: var(--mat-fs-lg); }
+.mg-markdown h4, .mg-markdown h5, .mg-markdown h6 { font-size: var(--mat-fs-md); }
+.mg-markdown h1, .mg-markdown h2, .mg-markdown h3, .mg-markdown h4 { margin: var(--mat-space-6) 0 var(--mat-space-3); line-height: var(--mat-lh-tight); }
+.mg-markdown p, .mg-markdown ul, .mg-markdown ol, .mg-markdown blockquote, .mg-markdown pre, .mg-markdown table, .mg-markdown dl { margin: 0 0 var(--mat-space-3); }
+.mg-markdown ul, .mg-markdown ol { padding-left: var(--mat-space-6); }
+.mg-markdown li + li { margin-top: var(--mat-space-1); }
+.mg-markdown li.task-list-item { list-style: none; }
+.mg-markdown li.task-list-item input { margin: 0 var(--mat-space-2) 0 calc(-1 * var(--mat-space-5)); vertical-align: middle; }
+.mg-markdown code { padding: 1px 5px; border-radius: var(--mat-radius-sm); background: var(--mat-surface-2); font-family: var(--mat-mono); font-size: .9em; }
+.mg-markdown pre { overflow: auto; padding: var(--mat-space-3); border: 1px solid var(--mat-border); border-radius: var(--mat-radius); background: var(--mat-surface-2);
+  font-family: var(--mat-mono); font-size: var(--mat-fs-xs); line-height: 1.55; }
+.mg-markdown pre code { padding: 0; background: none; font-size: inherit; }
+.mg-markdown blockquote { padding: 0 var(--mat-space-4); border-left: 3px solid var(--mat-border-strong); color: var(--mat-text-muted); }
+.mg-markdown table { display: block; max-width: 100%; overflow: auto; border-collapse: collapse; }
+.mg-markdown th, .mg-markdown td { padding: var(--mat-space-1) var(--mat-space-3); border: 1px solid var(--mat-border); }
+.mg-markdown th { background: var(--mat-surface-2); font-weight: 600; }
+.mg-markdown img { max-width: 100%; height: auto; }
+.mg-markdown hr { height: 0; margin: var(--mat-space-5) 0; border: 0; border-top: 1px solid var(--mat-border); }
+.mg-readme { margin-top: var(--mat-gap, 16px); }
+
+/* ---- Issues and pull requests -------------------------------------------------------------------------------------- */
+.mg-issue-row { display: flex; align-items: flex-start; gap: var(--mat-space-2); }
+.mg-issue-row__main { min-width: 0; }
+.mg-issue-row__title { font-weight: 600; margin-right: var(--mat-space-1); }
+.mg-issue-row .mat-tag { margin: 2px var(--mat-space-1) 0 0; }
+.mg-state { display: inline-flex; flex: none; margin-top: 2px; }
+.mg-state--open { color: var(--mat-success-text); }
+.mg-state--merged { color: var(--mat-info-text); }
+.mg-state--closed { color: var(--mat-text-muted); }
+.mg-state-pill { display: inline-flex; align-items: center; gap: var(--mat-space-1); padding: 4px var(--mat-space-3); border: 1px solid currentColor; border-radius: 999px;
+  font-size: var(--mat-fs-sm); font-weight: 600; }
+.mg-state-pill.mg-state--open { background: var(--mat-success-bg); }
+.mg-state-pill.mg-state--merged { background: var(--mat-info-bg); }
+.mg-state-pill.mg-state--closed { background: var(--mat-surface-2); }
+.mg-state-pill .mat-icon { width: 16px; height: 16px; }
+.mg-issue-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mat-space-2) var(--mat-space-3); margin: var(--mat-space-4) 0 var(--mat-space-2); }
+.mg-issue-head__title { margin: 0; font-size: var(--mat-fs-xl); line-height: var(--mat-lh-tight); overflow-wrap: anywhere; }
+.mg-issue-head__title .mg-muted { font-weight: 400; }
+.mg-pull-branches { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mat-space-2); margin: 0 0 var(--mat-space-3); color: var(--mat-text-muted); }
+
+.mg-timeline { display: flex; flex-direction: column; gap: var(--mat-space-3); margin: 0 0 var(--mat-space-4); padding: 0; list-style: none; }
+.mg-timeline__item > .mat-card { margin: 0; }
+.mg-timeline__event { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mat-space-2); padding-left: var(--mat-space-4); color: var(--mat-text-muted); font-size: var(--mat-fs-sm); }
+.mg-timeline__icon { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border: 1px solid var(--mat-border); border-radius: 999px;
+  background: var(--mat-surface); }
+.mg-timeline__icon .mat-icon { width: 14px; height: 14px; }
+.mg-comment__head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mat-space-2); font-size: var(--mat-fs-sm); }
+.mg-comment__head a { color: inherit; }
+.mg-comment-form { margin-top: var(--mat-space-2); }
+.mg-merge { margin-bottom: var(--mat-space-4); }
+
+/* ---- The activity --------------------------------------------------------------------------------------------------- */
+.mg-feed .mat-item__title { white-space: normal; }
+
+/* ---- Offline ------------------------------------------------------------------------------------------------------- */
+/* the state in the top bar: "Offline" (a click tries again) */
+.mg-offline {
+  display: inline-flex; align-items: center; gap: var(--mat-space-1); height: 32px; padding: 0 var(--mat-space-3);
+  border: 1px solid var(--mat-warning); border-radius: 999px; background: var(--mat-warning-bg); color: var(--mat-warning-text); font: inherit; font-size: var(--mat-fs-xs); cursor: pointer; white-space: nowrap;
+}
+.mg-offline[hidden] { display: none; }
+.mg-offline .mat-icon { width: 14px; height: 14px; }
+@media (max-width: 599px) { .mg-offline [data-offline-text] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .mg-offline { padding: 0; width: 32px; justify-content: center; } }
+.mg-offline-page .mg-offline-icon { width: 40px; height: 40px; color: var(--mat-text-muted); }
+
+/* ---- Commands to copy (clone addresses, the token) ---------------------------------------------------------------- */
+.mg-commands { display: flex; flex-direction: column; gap: var(--mat-space-2); }
+.mg-command { width: 100%; }
+.mg-command .mat-input { flex: 1 1 auto; min-width: 0; }
+.mg-command__label { margin: 0; color: var(--mat-text-muted); font-size: var(--mat-fs-xs); }
+.mg-secret .mat-input { font-family: var(--mat-mono); }
+
+/* ---- No zoom on a phone (PWA) -------------------------------------------------------------------------------------- */
+/* iOS zooms into a field whose text is smaller than 16 px as soon as it gets the focus, and a double tap zooms the page:
+   on a touch screen every field has 16 px, a tap is a tap (the pinch zoom of the page stays, for those who need it), and iOS does not enlarge text on its own. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (pointer: coarse) {
+  html, body { touch-action: manipulation; }
+  input, textarea, select, .mat-input, .mat-select, .mat-textarea { font-size: max(16px, 1em); }
+}
+
+/* the installed app on iOS: the page reaches under the status bar and the home indicator, the content keeps clear of them */
+@media (display-mode: standalone) {
+  .mat-topbar { padding-top: env(safe-area-inset-top); }
+  .mat-nav { padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  .mat-page { padding-bottom: calc(var(--mat-space-5, 1.5rem) + env(safe-area-inset-bottom)); }
+}
+
+/* ---- Phones --------------------------------------------------------------------------------------------------------- */
+@media (max-width: 599px) {
+  .mg-btn-row { flex-wrap: nowrap; }
+  .mat-page__head { flex-wrap: wrap; }
+  .mat-topbar .mat-crumbs { display: none; }
+  .mat-topbar .mat-topbar__actions { margin-left: auto; }
+  /* the row under an edit page (Save, Back, Test, Delete) stays one line: every button but the first shows its icon only, as mg-buttons says */
+  .mg-btn-row .mg-btn-collapse > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .mg-btn-row .mg-btn-collapse { gap: 0; }
+  .mg-code-tools .mg-path { order: 3; flex-basis: 100%; }
+  .mg-find, .mg-find .mat-toolbar__search { flex: 1 1 auto; }
+  .mg-owner-head { flex-direction: column; }
+  .mg-markdown--file { padding: var(--mat-space-3); }
+}

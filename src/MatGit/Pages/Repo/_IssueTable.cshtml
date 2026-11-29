@@ -1,0 +1,40 @@
+@model IssueTableModel
+@* A list of issues or pull requests: the state is an icon with a word (COLOR-04), the title leads to it, labels are tags with their colour as a dot (COLOR-10). *@
+<mg-table caption="@L["Issues.Title"]">
+    <thead>
+        <tr>
+            <th scope="col">@L["Issues.Col.Title"]</th>
+            <th scope="col" class="mat-hide-sm">@L["Issues.Col.Author"]</th>
+            <th scope="col" class="mat-hide-md">@L["Issues.Assignee"]</th>
+            <th scope="col">@L["Issues.Col.Updated"]</th>
+            <th scope="col" class="mat-num mat-hide-sm">@L["Issues.Col.Comments"]</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var i in Model.List.Items)
+        {
+            var (icon, tone, word) = i.IsPull
+                ? i.IsMerged ? ("merge", "mg-state--merged", "Pulls.Merged") : i.IsClosed ? ("pull-closed", "mg-state--closed", "Issues.Closed") : ("pull", "mg-state--open", "Issues.Open")
+                : i.IsClosed ? ("issue-closed", "mg-state--closed", "Issues.Closed") : ("issue", "mg-state--open", "Issues.Open");
+            <tr>
+                <td data-label="@L["Issues.Col.Title"]">
+                    <div class="mg-issue-row">
+                        <span class="mg-state @tone" title="@L[word]">@Ui.Icon(icon)<span class="mat-sr-only">@L[word]</span></span>
+                        <div class="mg-issue-row__main">
+                            <a class="mg-issue-row__title" href="@i.Url">@i.Title</a>
+                            @foreach (var l in i.Labels)
+                            {
+                                <span class="mat-tag" data-colour="@l.Colour">@l.Name</span>
+                            }
+                            <small class="mg-block mg-muted">@if (Model.ShowRepository) { <a href="@i.RepoUrl">@i.RepoFullName</a> } #@i.Number · @L["Issues.Opened", Ago.Of(i.Created, Model.Zone)]</small>
+                        </div>
+                    </div>
+                </td>
+                <td data-label="@L["Issues.Col.Author"]" class="mat-hide-sm">@if (i.AuthorName is not null) { <a href="/@i.AuthorName">@i.AuthorName</a> } else { <span class="mg-muted">@L["Issues.Ghost"]</span> }</td>
+                <td data-label="@L["Issues.Assignee"]" class="mat-hide-md">@if (i.AssigneeName is not null) { <a href="/@i.AssigneeName">@i.AssigneeName</a> } else { <span class="mg-muted">–</span> }</td>
+                <td data-label="@L["Issues.Col.Updated"]"><time datetime="@i.Updated.ToString("o")">@Ago.Of(i.Updated, Model.Zone)</time></td>
+                <td data-label="@L["Issues.Col.Comments"]" class="mat-num mat-mono mat-hide-sm">@i.Comments</td>
+            </tr>
+        }
+    </tbody>
+</mg-table>

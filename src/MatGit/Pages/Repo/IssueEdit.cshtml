@@ -1,0 +1,35 @@
+@page "/{owner}/{repo}/issues/{number:int}/edit"
+@model MatGit.Pages.Repo.IssueEditModel
+@{
+    var r = Model.Repo;
+    var i = Model.Issue;
+    var area = L[i.IsPull ? "Pulls.Title" : "Issues.Title"].Value;
+    ViewData["Title"] = $"{L["Common.Edit"].Value} #{i.Number} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (area, $"{r.Url}/{(i.IsPull ? "pulls" : "issues")}"), ("#" + i.Number, Model.ViewUrl), (L["Common.Edit"].Value, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+
+<form class="mat-form" method="post" novalidate>
+    <partial name="_FormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mg-field name="Title" label="@L["Issues.Col.Title"]" required value="@Model.Title" maxlength="255" msg-required="@L["Issues.Title.Required"]" />
+            <mg-field name="Body" kind="textarea" label="@L["Issues.Body"]" value="@Model.Body" rows="12" optional full hint="@L["Common.Markdown"]" />
+            @if (i.CanManage)
+            {
+                <div class="mat-form__grid">
+                    @if (Model.LabelChoices.Count > 0)
+                    {
+                        <mg-field name="LabelIds" kind="picker" label="@L["Labels.Title"]" value="@Model.LabelIds" options="Model.LabelChoices" picker="multiple search" optional />
+                    }
+                    <mg-field name="Assignee" kind="picker" label="@L["Issues.Assignee"]" value="@Model.Assignee" picker="source-url=/live/people search clearable" optional placeholder="@L["Issues.Unassigned"]" options="@(string.IsNullOrEmpty(Model.Assignee) ? null : new List<Choice> { new(Model.Assignee, Model.Assignee) })" />
+                </div>
+            }
+        </div>
+    </div>
+    <mg-buttons save="@L["Common.Save"]" back="@Model.ViewUrl"
+                delete-handler="@(!i.IsPull && r.CanAdmin ? "Delete" : null)" delete-label="@L["Issues.Delete"]" delete-confirm="@L["Issues.DeleteConfirm", i.Number, i.Title]" />
+</form>

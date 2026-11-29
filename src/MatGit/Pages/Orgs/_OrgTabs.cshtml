@@ -1,0 +1,6 @@
+@model (long Id, string Active)
+@* the areas of an organization for its administrators (tabs): General and Members *@
+<mg-tabs label="@L["Common.Sections"]">
+    <mg-tab href="/Organizations/Edit?id=@Model.Id" active="@(Model.Active == "general")">@L["Repos.Settings.General"]</mg-tab>
+    <mg-tab href="/Organizations/Members?id=@Model.Id" active="@(Model.Active == "members")">@L["Members.Title"]</mg-tab>
+</mg-tabs>

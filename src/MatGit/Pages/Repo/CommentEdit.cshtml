@@ -1,0 +1,23 @@
+@page "/{owner}/{repo}/issues/{number:int}/comments/{id:long}"
+@model MatGit.Pages.Repo.CommentEditModel
+@{
+    var r = Model.Repo;
+    var i = Model.Issue;
+    ViewData["Title"] = $"{L["Issues.EditComment"].Value} · #{i.Number} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), ("#" + i.Number, Model.ViewUrl), (L["Issues.EditComment"].Value, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+
+<form class="mat-form" method="post" novalidate>
+    <partial name="_FormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("message-square")@L["Issues.EditComment"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mg-field name="Body" kind="textarea" label="@L["Issues.Comment"]" required value="@Model.Body" rows="10" full hint="@L["Common.Markdown"]" msg-required="@L["Issues.Comment.Required"]" />
+        </div>
+    </div>
+    <mg-buttons save="@L["Common.Save"]" back="@Model.ViewUrl" delete-handler="Delete" delete-label="@L["Issues.DeleteComment"]" delete-confirm="@L["Issues.DeleteCommentConfirm"]" />
+</form>

@@ -1,0 +1,43 @@
+@page "/Account"
+@model MatGit.Pages.Account.IndexModel
+@{
+    ViewData["Title"] = L["Settings.Profile"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["Settings.Title"].Value, null), (L["Settings.Profile"].Value, null) };
+    ViewData["Width"] = "narrow";
+}
+
+<form class="mat-form" method="post" novalidate>
+    <partial name="_FormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("user")@L["Settings.Profile"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <div class="mat-form__grid">
+                <mg-field name="UserName" label="@L["Account.UserName"]" required value="@Model.UserName" mono maxlength="40" autocomplete="username" hint="@L["Account.UserName.Rename"]" msg-required="@L["Account.UserName.Required"]" />
+                <mg-field name="DisplayName" label="@L["Account.Name"]" required value="@Model.DisplayName" maxlength="120" autocomplete="name" msg-required="@L["Account.Name.Required"]" />
+            </div>
+            <mg-field name="EmailShown" kind="email" label="@L["Account.Email"]" value="@Model.Email" disabled hint="@L["Settings.Email.Hint"]" />
+            <mg-field name="Description" kind="textarea" label="@L["Owners.Bio"]" value="@Model.Description" rows="2" maxlength="500" optional />
+            <div class="mat-form__grid">
+                <mg-field name="Website" kind="url" label="@L["Repos.Website"]" value="@Model.Website" maxlength="300" optional inputmode="url" placeholder="https://" />
+                <mg-field name="Location" label="@L["Owners.Location"]" value="@Model.Location" maxlength="120" optional />
+            </div>
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("sliders")@L["Settings.Preferences"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mg-field name="Language" kind="radios" label="@L["Common.Language"]" value="@Model.Language" options="Model.LanguageChoices" />
+            <mg-field name="TimeZone" kind="picker" label="@L["Settings.TimeZone"]" value="@Model.TimeZone" options="Model.Zones" picker="search" hint="@L["Settings.TimeZone.Hint"]" />
+            <mg-field name="Scheme" kind="radios" label="@L["Settings.Scheme"]" value="@Model.Scheme" options="Model.Schemes" />
+            @if (Model.MailAvailable)
+            {
+                <mg-field name="EmailNotifications" kind="switch" label="@L["Settings.Notifications"]" value="@Model.EmailNotifications.ToString()" hint="@L["Settings.Notifications.Hint"]" />
+            }
+            else
+            {
+                <input type="hidden" name="EmailNotifications" value="@Model.EmailNotifications.ToString()" />
+            }
+        </div>
+    </div>
+    <mg-buttons save="@L["Common.Save"]" back="/Overview" />
+</form>

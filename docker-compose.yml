@@ -1,0 +1,42 @@
+# MatGit - Release (branch main, image :latest)
+#   docker compose up -d        ->  http://localhost:7084
+# The first account that registers is the administrator. Then New repository, or push an existing one.
+# git talks to the same port: git clone http://localhost:7084/<owner>/<repository>.git (user name and an access token; on another host put MatGit behind a TLS proxy).
+# No variable is needed: MatGit does its whole job without them. Mattiverse connects the rest by itself (see README); without it, these are optional
+# under "environment:" of web:
+#   MAT_PUBLIC_URL                public address (clone addresses, links in mails); fixed on Administration -> System while set
+#   MAT_API_KEY                   the key of the platform API (/api) for a broker such as Mattiverse
+#   MAT_FRAME_ANCESTORS           origins that may show MatGit in a frame (Mattiverse)
+#   MATIDENTITY_*, MATSMTP_*      sign-in through MatIdentity, mail through MatSMTP
+name: matgit
+
+services:
+  web:
+    image: ghcr.io/real-ttx/matgit:latest
+    restart: unless-stopped
+    ports:
+      - "7084:7084"
+    volumes:
+      - web-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: matgit
+      POSTGRES_USER: matgit
+      POSTGRES_PASSWORD: matgit
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U matgit -d matgit"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  web-data:
+  db-data:

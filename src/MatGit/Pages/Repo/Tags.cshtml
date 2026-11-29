@@ -1,0 +1,54 @@
+@page "/{owner}/{repo}/tags"
+@model MatGit.Pages.Repo.TagsModel
+@{
+    var r = Model.Repo;
+    ViewData["Title"] = $"{L["Tags.Title"].Value} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (L["Tags.Title"].Value, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+
+    @if (Model.Items.Count == 0)
+    {
+        var first = Model.Toolbar.Total == 0;
+        <partial name="_Empty" model="@(new EmptyStateModel("tag", L[first ? "Tags.Empty" : "Lists.NoMatch"].Value, L[first ? "Tags.EmptyText" : "Lists.ChangeTools"].Value, false, ResetUrl: Model.Toolbar.UrlReset()))" />
+    }
+    else
+    {
+        <mg-table caption="@L["Tags.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["Common.Name"]</th>
+                    <th scope="col" class="mat-hide-md">@L["Commits.Col.Message"]</th>
+                    <th scope="col">@L["Commits.Col.Date"]</th>
+                    <th scope="col">@L["Commits.Col.Id"]</th>
+                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var t in Model.Items)
+                {
+                    <tr>
+                        <td data-label="@L["Common.Name"]"><a class="mg-name mat-mono" href="@r.Url/src/@GitNames.UrlPath(t.Name)">@Ui.Icon("tag")<span>@t.Name</span></a></td>
+                        <td data-label="@L["Commits.Col.Message"]" class="mat-hide-md"><span class="mg-muted mg-clip">@t.Subject</span></td>
+                        <td data-label="@L["Commits.Col.Date"]"><time datetime="@t.Date.ToString("o")" title="@Dates.Stamp(t.Date.UtcDateTime, Model.Zone)">@Ago.Of(t.Date, Model.Zone)</time></td>
+                        <td data-label="@L["Commits.Col.Id"]"><a class="mat-mono" href="@r.Url/commit/@t.CommitId">@t.CommitId[..8]</a></td>
+                        <td class="mat-table__cell-actions">
+                            <div class="mat-table__actions">
+                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@(r.Url + "/archive/" + GitNames.UrlPath(t.Name) + ".zip")" download aria-label="@L["Code.DownloadZip"]" data-tip="@L["Code.DownloadZip"]">@Ui.Icon("download")</a>
+                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@(r.Url + "/archive/" + GitNames.UrlPath(t.Name) + ".tar.gz")" download aria-label="@L["Code.DownloadTar"]" data-tip="@L["Code.DownloadTar"]">@Ui.Icon("archive")</a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mg-table>
+    }
+
+    <partial name="_Pager" model="Model.Pager" />
+</div>

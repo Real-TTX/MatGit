@@ -1,0 +1,36 @@
+@model MatGit.Pages.Explore.OwnerListModel
+@{
+    var users = Model.Kind == OwnerKind.User;
+}
+<partial name="Explore/_ExploreTabs" model="@(users ? "users" : "organizations")" />
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    @if (Model.Items.Count == 0)
+    {
+        var first = Model.Toolbar.Total == 0;
+        <partial name="_Empty" model="@(new EmptyStateModel(users ? "user" : "users", L[first ? (users ? "Explore.Users.Empty" : "Orgs.Empty") : "Lists.NoMatch"].Value, L[first ? (users ? "Explore.Users.EmptyText" : "Orgs.EmptyText") : "Lists.ChangeTools"].Value, false, ResetUrl: Model.Toolbar.UrlReset()))" />
+    }
+    else
+    {
+        <ul class="mat-itemlist mat-itemlist--inset">
+            @foreach (var o in Model.Items)
+            {
+                <li class="mat-item">
+                    <a class="mat-item__main" href="/@o.Name">
+                        <span class="mat-item__lead"><span class="mat-avatar" aria-hidden="true">@Ui.Initials(o.DisplayName)</span></span>
+                        <span class="mat-item__body">
+                            <span class="mat-item__title">@o.DisplayName @if (o.DisplayName != o.Name) { <small class="mg-muted">@o.Name</small> }</span>
+                            @if (!string.IsNullOrEmpty(o.Description))
+                            {
+                                <span class="mat-item__text">@o.Description</span>
+                            }
+                        </span>
+                        <span class="mat-item__end mg-muted">@L["Repos.Count", o.Repositories]</span>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+    <partial name="_Pager" model="Model.Pager" />
+</div>

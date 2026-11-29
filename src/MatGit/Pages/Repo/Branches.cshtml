@@ -1,0 +1,78 @@
+@page "/{owner}/{repo}/branches"
+@model MatGit.Pages.Repo.BranchesModel
+@{
+    var r = Model.Repo;
+    ViewData["Title"] = $"{L["Branches.Title"].Value} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (L["Branches.Title"].Value, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+
+    @if (Model.Items.Count == 0)
+    {
+        <partial name="_Empty" model="@(new EmptyStateModel("branch", L["Lists.NoMatch"].Value, L["Lists.ChangeTools"].Value, false, ResetUrl: Model.Toolbar.UrlReset()))" />
+    }
+    else
+    {
+        <mg-table caption="@L["Branches.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["Common.Name"]</th>
+                    <th scope="col" class="mat-hide-md">@L["Code.LastCommit"]</th>
+                    <th scope="col">@L["Code.Changed"]</th>
+                    <th scope="col" class="mat-num mat-hide-sm">@L["Branches.Behind"]</th>
+                    <th scope="col" class="mat-num mat-hide-sm">@L["Branches.Ahead"]</th>
+                    <th scope="col">@L["Pulls.One"]</th>
+                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var b in Model.Items)
+                {
+                    <tr>
+                        <td data-label="@L["Common.Name"]">
+                            <a class="mg-name mat-mono" href="@r.Url/src/@GitNames.UrlPath(b.Branch.Name)">@Ui.Icon("branch")<span>@b.Branch.Name</span></a>
+                            @if (b.IsDefault)
+                            {
+                                <span class="mat-pill mat-pill--accent mg-ml">@L["Branches.Default"]</span>
+                            }
+                        </td>
+                        <td data-label="@L["Code.LastCommit"]" class="mat-hide-md"><a class="mg-muted mg-clip" href="@r.Url/commit/@b.Branch.CommitId">@b.Branch.Subject</a></td>
+                        <td data-label="@L["Code.Changed"]"><time datetime="@b.Branch.Date.ToString("o")">@Ago.Of(b.Branch.Date, Model.Zone)</time></td>
+                        <td data-label="@L["Branches.Behind"]" class="mat-num mat-mono mat-hide-sm">@(b.IsDefault ? "–" : b.Behind.ToString())</td>
+                        <td data-label="@L["Branches.Ahead"]" class="mat-num mat-mono mat-hide-sm">@(b.IsDefault ? "–" : b.Ahead.ToString())</td>
+                        <td data-label="@L["Pulls.One"]">
+                            @if (b.OpenPull is { } n)
+                            {
+                                <a class="mg-name" href="@r.Url/pulls/@n">@Ui.Icon("pull")<span>#@n</span></a>
+                            }
+                            else if (!b.IsDefault && b.Ahead > 0 && r.HasPullRequests && Model.SignedIn && !r.IsArchived)
+                            {
+                                <a class="mat-btn mat-btn--ghost mat-btn--sm" href="@r.Url/compare?base=@Uri.EscapeDataString(r.DefaultBranch)&head=@Uri.EscapeDataString(b.Branch.Name)">@Ui.Icon("pull")<span>@L["Pulls.New"]</span></a>
+                            }
+                        </td>
+                        <td class="mat-table__cell-actions">
+                            <div class="mat-table__actions">
+                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/commits/@GitNames.UrlPath(b.Branch.Name)" aria-label="@L["Code.History"]" data-tip="@L["Code.History"]">@Ui.Icon("history")</a>
+                                @if (r.CanWrite && !b.IsDefault)
+                                {
+                                    <form method="post" asp-antiforgery="true" action="@r.Url/branches?handler=Delete" data-confirm="@L["Branches.DeleteConfirm", b.Branch.Name]" data-confirm-ok="@L["Common.Delete"]">
+                                        <input type="hidden" name="name" value="@b.Branch.Name" />
+                                        <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm mg-danger" aria-label="@L["Branches.DeleteNamed", b.Branch.Name]" data-tip="@L["Common.Delete"]">@Ui.Icon("trash")</button>
+                                    </form>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mg-table>
+    }
+
+    <partial name="_Pager" model="Model.Pager" />
+</div>

@@ -1,0 +1,25 @@
+@page "/Explore"
+@model MatGit.Pages.Explore.IndexModel
+@{
+    ViewData["Title"] = L["Explore.Title"].Value;
+    ViewData["PageSub"] = L["Explore.Sub"].Value;
+    ViewData["NavKey"] = "explore";
+    ViewData["SearchText"] = Model.Toolbar.Search;
+    ViewData["Robots"] = "index,follow";
+}
+
+<partial name="Explore/_ExploreTabs" model="@("repositories")" />
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    @if (Model.List.Items.Count == 0)
+    {
+        var first = Model.Toolbar.Total == 0;
+        <partial name="_Empty" model="@(new EmptyStateModel("compass", L[first ? "Explore.Empty" : "Lists.NoMatch"].Value, L[first ? "Explore.EmptyText" : "Lists.ChangeTools"].Value, first && Model.SignedIn, "/Repositories/New", L["Repos.New"].Value, Model.Toolbar.UrlReset()))" />
+    }
+    else
+    {
+        <partial name="_RepoTable" model="@((Model.List.Items, Model.Zone, false))" />
+    }
+    <partial name="_Pager" model="Model.Pager" />
+</div>

@@ -1,0 +1,85 @@
+@page "/{owner}/{repo}/compare"
+@model MatGit.Pages.Repo.CompareModel
+@{
+    var r = Model.Repo;
+    var c = Model.Result;
+    ViewData["Title"] = $"{L["Pulls.New"].Value} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (L["Pulls.Title"].Value, r.Url + "/pulls"), (L["Pulls.New"].Value, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+
+<form class="mat-form" method="get" action="@r.Url/compare" novalidate>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("pull")@L["Pulls.Compare"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <p class="mg-muted">@L["Pulls.Compare.Text"]</p>
+            <div class="mat-form__grid">
+                <mg-field name="base" id="cmp-base" kind="picker" label="@L["Pulls.Base"]" value="@Model.BaseBranch" options="Model.BaseChoices" picker="search" />
+                <mg-field name="head" id="cmp-head" kind="picker" label="@L["Pulls.Head"]" value="@Model.Head" options="Model.HeadChoices" picker="search" placeholder="@L["Pulls.Head.Choose"]" />
+            </div>
+        </div>
+    </div>
+    <div class="mat-btn-row">
+        <button type="submit" class="mat-btn @(Model.Chosen ? "mat-btn--secondary" : "mat-btn--primary")">@Ui.Icon("diff")<span>@L["Pulls.CompareNow"]</span></button>
+        <a class="mat-btn mat-btn--ghost" href="@r.Url/pulls">@Ui.Icon("back")<span>@L["Common.Back"]</span></a>
+    </div>
+</form>
+
+@if (Model.Chosen && c is null)
+{
+    <div class="mat-alert mat-alert--warn" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@L["Pulls.Branch.Unknown"]</div></div>
+}
+else if (c is not null)
+{
+    if (c.Commits.Count == 0)
+    {
+        <div class="mat-alert mat-alert--info" role="status">@Ui.Icon("info")<div class="mat-alert__body">@L["Pulls.Nothing"]</div></div>
+    }
+    else
+    {
+        if (c.Merge is { Clean: false } conflict)
+        {
+            <div class="mat-alert mat-alert--warn" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@L["Pulls.WillConflict", string.Join(", ", conflict.Conflicts.Take(5))]</div></div>
+        }
+        else
+        {
+            <div class="mat-alert mat-alert--success" role="status">@Ui.Icon("check-circle")<div class="mat-alert__body">@L["Pulls.WillMerge"]</div></div>
+        }
+
+        if (c.ExistingNumber is { } open)
+        {
+            <div class="mat-alert mat-alert--info" role="status">@Ui.Icon("pull")<div class="mat-alert__body">@L["Pulls.Exists", open] <a href="@r.Url/pulls/@open">#@open</a></div></div>
+        }
+        else if (Model.CanOpen)
+        {
+            <form class="mat-form" method="post" asp-antiforgery="true" action="@r.Url/compare?base=@Uri.EscapeDataString(Model.BaseBranch)&head=@Uri.EscapeDataString(Model.Head)" novalidate>
+                <partial name="_FormSummary" model="ViewData.ModelState" />
+                <div class="mat-card">
+                    <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("pull")@L["Pulls.Open"]</h2></div>
+                    <div class="mat-card__body mat-form">
+                        <mg-field name="Title" label="@L["Issues.Col.Title"]" required value="@Model.Title" maxlength="255" msg-required="@L["Issues.Title.Required"]" />
+                        <mg-field name="Body" kind="textarea" label="@L["Issues.Body"]" value="@Model.Body" rows="8" optional full hint="@L["Common.Markdown"]" />
+                    </div>
+                </div>
+                <mg-buttons save="@L["Pulls.Submit"]" save-icon="pull" back="@r.Url/pulls" />
+            </form>
+        }
+        else if (!Model.SignedIn)
+        {
+            <div class="mat-actions">
+                <a class="mat-btn mat-btn--primary" href="/Account/Login?returnUrl=@Uri.EscapeDataString(Model.Here)">@Ui.Icon("login")<span>@L["Pulls.SignInToOpen"]</span></a>
+            </div>
+        }
+
+        <section class="mg-section" aria-labelledby="cmp-commits">
+            <h2 class="mg-section__title" id="cmp-commits">@Ui.Icon("commit")@L[c.Commits.Count == 1 ? "Code.CommitOne" : "Pulls.CommitsCount", c.Commits.Count]</h2>
+            <div class="mat-list">
+                <partial name="Repo/_CommitList" model="@(new CommitListModel(r, c.Commits, Model.Zone))" />
+            </div>
+        </section>
+        <partial name="Repo/_Diff" model="@(new DiffModel(r, c.Diff, null))" />
+    }
+}

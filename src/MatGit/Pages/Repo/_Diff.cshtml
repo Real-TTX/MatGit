@@ -1,0 +1,92 @@
+@model DiffModel
+@*
+    A diff (the special view of a forge): the sum first, then one card per file with its state, its path and its numbers, and the lines of its hunks with their numbers in
+    the old and the new file. Added and removed lines are a tint and a sign (+/−), never colour alone (COLOR-04). A file too large or binary says so instead.
+*@
+@{
+    var d = Model.Diff;
+    var files = d.Files;
+    string StatusKey(DiffStatus s) => s switch
+    {
+        DiffStatus.Added => "Diff.Added",
+        DiffStatus.Deleted => "Diff.Deleted",
+        DiffStatus.Renamed => "Diff.Renamed",
+        DiffStatus.Copied => "Diff.Copied",
+        _ => "Diff.Modified",
+    };
+    string Tone(DiffStatus s) => s switch
+    {
+        DiffStatus.Added => "mat-pill--ok",
+        DiffStatus.Deleted => "mat-pill--error",
+        DiffStatus.Renamed or DiffStatus.Copied => "mat-pill--info",
+        _ => "mat-pill--plain",
+    };
+    var index = 0;
+}
+<div class="mg-diff">
+    <p class="mg-diff__sum">
+        @L[files.Count == 1 ? "Diff.SummaryOne" : "Diff.Summary", files.Count]
+        <span class="mg-add">+@d.Additions</span>
+        <span class="mg-del">−@d.Deletions</span>
+    </p>
+    @if (d.Truncated)
+    {
+        <div class="mat-alert mat-alert--warn" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@L["Diff.Truncated"]</div></div>
+    }
+    @foreach (var f in files)
+    {
+        index++;
+        var id = "diff-" + index;
+        <section class="mat-card mg-diff__file" id="@id" aria-labelledby="@id-path">
+            <div class="mat-card__head mg-diff__head">
+                <span class="mat-pill @Tone(f.Status)">@L[StatusKey(f.Status)]</span>
+                <h3 class="mg-diff__path mat-mono" id="@id-path">
+                    @if (f.Status is DiffStatus.Renamed or DiffStatus.Copied)
+                    {
+                        <span class="mg-muted">@f.OldPath →</span>
+                    }
+                    @if (Model.At is not null && f.Status != DiffStatus.Deleted)
+                    {
+                        <a href="@Model.Repo.Url/src/@Model.At/@GitNames.UrlPath(f.NewPath)">@f.NewPath</a>
+                    }
+                    else
+                    {
+                        @f.Path
+                    }
+                </h3>
+                <span class="mg-diff__nums"><span class="mg-add">+@f.Additions</span> <span class="mg-del">−@f.Deletions</span></span>
+            </div>
+            @if (f.IsBinary)
+            {
+                <p class="mg-diff__note">@L["Diff.Binary"]</p>
+            }
+            else if (f.TooLarge)
+            {
+                <p class="mg-diff__note">@L["Diff.TooLarge"]</p>
+            }
+            else if (f.Hunks.Count == 0)
+            {
+                <p class="mg-diff__note">@L[f.Status == DiffStatus.Renamed ? "Diff.OnlyRenamed" : "Diff.NoChanges"]</p>
+            }
+            else
+            {
+                <div class="mg-code mg-code--diff" role="region" aria-label="@L["Diff.Lines", f.Path]" tabindex="0">
+                    <table class="mg-code__table">
+                        <tbody>
+                            @foreach (var h in f.Hunks)
+                            {
+                                <tr class="mg-hunk"><td class="mg-ln" aria-hidden="true"></td><td class="mg-ln" aria-hidden="true"></td><td class="mg-code__text">@h.Header</td></tr>
+                                @foreach (var line in h.Lines)
+                                {
+                                    var cls = line.Kind switch { DiffLineKind.Added => "mg-line--add", DiffLineKind.Removed => "mg-line--del", _ => string.Empty };
+                                    var sign = line.Kind switch { DiffLineKind.Added => "+", DiffLineKind.Removed => "−", _ => " " };
+                                    <tr class="@cls"><td class="mg-ln">@line.OldNumber</td><td class="mg-ln">@line.NewNumber</td><td class="mg-code__text"><span class="mg-sign" aria-hidden="true">@sign</span>@line.Text</td></tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    }
+</div>

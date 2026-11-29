@@ -1,0 +1,26 @@
+@page "/Issues"
+@model MatGit.Pages.MyIssues.IndexModel
+@{
+    ViewData["Title"] = L["Issues.Mine"].Value;
+    ViewData["PageSub"] = L["Issues.Mine.Sub"].Value;
+    ViewData["NavKey"] = "issues";
+}
+
+<mg-tabs label="@L["Issues.Mine"]">
+    <mg-tab href="/Issues" active="@(!Model.IsPulls)">@Ui.Icon("issue")<span>@L["Issues.Title"]</span></mg-tab>
+    <mg-tab href="/Issues?type=pulls" active="@Model.IsPulls">@Ui.Icon("pull")<span>@L["Pulls.Title"]</span></mg-tab>
+</mg-tabs>
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    @if (Model.List.Items.Count == 0)
+    {
+        var first = Model.Toolbar.Total == 0;
+        <partial name="_Empty" model="@(new EmptyStateModel(Model.IsPulls ? "pull" : "issue", L[first ? "Issues.Mine.Empty" : "Lists.NoMatch"].Value, L[first ? "Issues.Mine.EmptyText" : "Lists.ChangeTools"].Value, false, ResetUrl: Model.Toolbar.UrlReset()))" />
+    }
+    else
+    {
+        <partial name="Repo/_IssueTable" model="@(new IssueTableModel(Model.List, true, Model.Zone))" />
+    }
+    <partial name="_Pager" model="Model.Pager" />
+</div>

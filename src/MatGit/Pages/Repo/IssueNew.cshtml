@@ -1,0 +1,32 @@
+@page "/{owner}/{repo}/issues/new"
+@model MatGit.Pages.Repo.IssueNewModel
+@{
+    var r = Model.Repo;
+    ViewData["Title"] = $"{L["Issues.New"].Value} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (L["Issues.Title"].Value, r.Url + "/issues"), (L["Common.New"].Value, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+
+<form class="mat-form" method="post" novalidate>
+    <partial name="_FormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            <mg-field name="Title" label="@L["Issues.Col.Title"]" required value="@Model.Title" maxlength="255" autofocus msg-required="@L["Issues.Title.Required"]" />
+            <mg-field name="Body" kind="textarea" label="@L["Issues.Body"]" value="@Model.Body" rows="12" optional full hint="@L["Common.Markdown"]" />
+            @if (r.CanWrite)
+            {
+                <div class="mat-form__grid">
+                    @if (Model.LabelChoices.Count > 0)
+                    {
+                        <mg-field name="LabelIds" kind="picker" label="@L["Labels.Title"]" value="@Model.LabelIds" options="Model.LabelChoices" picker="multiple search" optional />
+                    }
+                    <mg-field name="Assignee" kind="picker" label="@L["Issues.Assignee"]" value="@Model.Assignee" picker="source-url=/live/people search clearable" optional placeholder="@L["Issues.Unassigned"]" />
+                </div>
+            }
+        </div>
+    </div>
+    <mg-buttons save="@L["Issues.Submit"]" save-icon="issue" back="@r.Url/issues" />
+</form>

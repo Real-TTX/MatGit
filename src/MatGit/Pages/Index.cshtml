@@ -1,0 +1,44 @@
+@page "/"
+@model MatGit.Pages.IndexModel
+@{
+    Layout = "_LayoutAuth";
+    ViewData["Title"] = Ui.AppName;
+    ViewData["Index"] = true;
+    ViewData["AuthClass"] = "mg-landing";
+}
+
+<section class="mg-hero">
+    @Ui.Logo("lg")
+    <h1>MatGit</h1>
+    <p class="mg-hero__lead">@L["Landing.Lead"]</p>
+    <div class="mat-btn-row mat-btn-row--plain mg-hero__actions">
+        @if (Model.RegistrationOpen)
+        {
+            <a class="mat-btn mat-btn--primary mat-btn--lg" href="/Account/Register">@Ui.Icon("rocket")<span>@L["Landing.Register"]</span></a>
+        }
+        <a class="mat-btn mat-btn--secondary mat-btn--lg" href="/Account/Login">@Ui.Icon("login")<span>@L["Account.Login.Title"]</span></a>
+        @if (Model.CanExplore)
+        {
+            <a class="mat-btn mat-btn--ghost mat-btn--lg" href="/Explore">@Ui.Icon("compass")<span>@L["Explore.Title"]</span></a>
+        }
+    </div>
+</section>
+
+<section class="mg-features" aria-label="@L["Landing.Features"]">
+    <div class="mat-card"><div class="mat-card__body">
+        <h2>@Ui.Icon("repo")@L["Landing.Repos.Title"]</h2>
+        <p>@L["Landing.Repos.Text"]</p>
+    </div></div>
+    <div class="mat-card"><div class="mat-card__body">
+        <h2>@Ui.Icon("pull")@L["Landing.Pulls.Title"]</h2>
+        <p>@L["Landing.Pulls.Text"]</p>
+    </div></div>
+    <div class="mat-card"><div class="mat-card__body">
+        <h2>@Ui.Icon("issue")@L["Landing.Issues.Title"]</h2>
+        <p>@L["Landing.Issues.Text"]</p>
+    </div></div>
+    <div class="mat-card"><div class="mat-card__body">
+        <h2>@Ui.Icon("users")@L["Landing.Teams.Title"]</h2>
+        <p>@L["Landing.Teams.Text"]</p>
+    </div></div>
+</section>

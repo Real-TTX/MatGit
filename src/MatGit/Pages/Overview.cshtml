@@ -1,0 +1,56 @@
+@page "/Overview"
+@model MatGit.Pages.OverviewModel
+@{
+    ViewData["Title"] = L["Overview.Title"].Value;
+    ViewData["PageSub"] = L["Overview.Sub"].Value;
+    ViewData["NavKey"] = "overview";
+    var n = Model.Numbers;
+}
+
+<div class="mat-stats">
+    <a class="mat-stat" href="/Repositories">@Ui.Icon("repo", "mat-stat__icon")<span class="mat-stat__label">@L["Repos.Mine"]</span><span class="mat-stat__value">@n.Repositories</span></a>
+    <a class="mat-stat" href="/Issues?relation=assigned">@Ui.Icon("issue", "mat-stat__icon")<span class="mat-stat__label">@L["Issues.AssignedToMe"]</span><span class="mat-stat__value">@n.AssignedOpen</span></a>
+    <a class="mat-stat" href="/Issues?type=pulls&relation=created">@Ui.Icon("pull", "mat-stat__icon")<span class="mat-stat__label">@L["Pulls.Mine"]</span><span class="mat-stat__value">@n.MyOpenPulls</span></a>
+    <a class="mat-stat" href="/Explore?starred=1">@Ui.Icon("star", "mat-stat__icon")<span class="mat-stat__label">@L["Repos.StarredMany"]</span><span class="mat-stat__value">@n.Starred</span></a>
+</div>
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-5">
+        <section class="mat-card" aria-labelledby="recent-title">
+            <div class="mat-card__head"><h2 class="mat-card__title" id="recent-title">@Ui.Icon("repo")@L["Repos.Recent"]</h2></div>
+            @if (Model.Recent.Count == 0)
+            {
+                <div class="mat-card__body">
+                    <p>@L["Overview.NoRepos"]</p>
+                </div>
+            }
+            else
+            {
+                <ul class="mat-itemlist mat-itemlist--compact">
+                    @foreach (var r in Model.Recent)
+                    {
+                        <li class="mat-item">
+                            <a class="mat-item__main" href="@r.Url">
+                                <span class="mat-item__lead">@Ui.Icon(r.IsPrivate ? "lock" : "repo")</span>
+                                <span class="mat-item__body"><span class="mat-item__title">@r.FullName</span>@if (!string.IsNullOrEmpty(r.Description)) { <span class="mat-item__text">@r.Description</span> }</span>
+                                <span class="mat-item__end mg-muted">@Ago.Of(r.Changed, Model.Zone)</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            }
+        </section>
+        <div class="mat-actions">
+            <a class="mat-btn mat-btn--primary" href="/Repositories/New">@Ui.Icon("plus")<span>@L["Repos.New"]</span></a>
+            <a class="mat-btn mat-btn--secondary" href="/Repositories">@Ui.Icon("repo")<span>@L["Repos.All"]</span></a>
+        </div>
+    </div>
+    <div class="mat-col-12 mat-col-lg-7">
+        <section class="mat-card" aria-labelledby="feed-title">
+            <div class="mat-card__head"><h2 class="mat-card__title" id="feed-title">@Ui.Icon("activity")@L["Feed.Title"]</h2></div>
+            <div class="mat-card__body mg-flush">
+                <partial name="_Feed" model="@((Model.Feed, Model.Zone))" />
+            </div>
+        </section>
+    </div>
+</div>

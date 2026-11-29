@@ -1,0 +1,7 @@
+@model string
+@* the areas of Explore (tabs): repositories, people, organizations *@
+<mg-tabs label="@L["Explore.Title"]">
+    <mg-tab href="/Explore" active="@(Model == "repositories")">@Ui.Icon("repo")<span>@L["Repos.Title"]</span></mg-tab>
+    <mg-tab href="/Explore/Users" active="@(Model == "users")">@Ui.Icon("user")<span>@L["Explore.Users"]</span></mg-tab>
+    <mg-tab href="/Explore/Organizations" active="@(Model == "organizations")">@Ui.Icon("users")<span>@L["Orgs.Title"]</span></mg-tab>
+</mg-tabs>

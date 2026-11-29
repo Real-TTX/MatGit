@@ -1,0 +1,44 @@
+@page "/{owner}/{repo}/edit/{**path}"
+@model MatGit.Pages.Repo.FileEditModel
+@{
+    var r = Model.Repo;
+    var title = Model.IsNew ? L["Files.New"].Value : GitNames.FileName(Model.OldPath ?? string.Empty);
+    ViewData["Title"] = $"{title} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (title, null) };
+    var back = Model.IsNew || string.IsNullOrEmpty(Model.OldPath)
+        ? $"{r.Url}/src/{GitNames.UrlPath(Model.Branch)}"
+        : $"{r.Url}/src/{GitNames.UrlPath(Model.Branch)}/{GitNames.UrlPath(Model.OldPath)}";
+    var targets = new List<Choice>
+    {
+        new("branch", L["Files.Target.Branch", Model.Branch].Value),
+        new("new", L["Files.Target.New"].Value, L["Files.Target.New.Hint"].Value),
+    };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+
+<form class="mat-form" method="post" novalidate>
+    <partial name="_FormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon(Model.IsNew ? "plus" : "edit")@L[Model.IsNew ? "Files.New" : "Files.Edit"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mg-field name="FilePath" label="@L["Files.Path"]" required value="@Model.FilePath" mono autocomplete="off" maxlength="4096" hint="@L["Files.Path.Hint"]" msg-required="@L["Files.Path.Invalid"]" autofocus="@Model.IsNew" />
+            <mg-field name="FileText" kind="textarea" label="@L["Files.Content"]" value="@Model.FileText" rows="22" mono full />
+        </div>
+    </div>
+    <div class="mat-card">
+        <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("commit")@L["Files.Commit"]</h2></div>
+        <div class="mat-card__body mat-form">
+            <mg-field name="Message" label="@L["Files.Message"]" value="@Model.Message" maxlength="2000" optional hint="@L["Files.Message.Hint"]" />
+            @if (!r.IsEmpty)
+            {
+                <mg-field name="Target" kind="radios" label="@L["Files.Target"]" value="@Model.Target" options="targets" />
+                <mg-field name="NewBranch" label="@L["Files.NewBranch"]" value="@Model.NewBranch" mono maxlength="255" show-if="Target" show-value="new" placeholder="patch-1" autocomplete="off" />
+            }
+        </div>
+    </div>
+    <mg-buttons save="@L["Files.CommitChanges"]" save-icon="commit" back="@back"
+                delete-handler="@(Model.IsNew ? null : "Delete")" delete-label="@L["Files.Delete"]" delete-confirm="@L["Files.DeleteConfirm", GitNames.FileName(Model.OldPath ?? string.Empty)]" />
+</form>

@@ -1,0 +1,9 @@
+@page "/Explore/Organizations"
+@model MatGit.Pages.Explore.OrganizationsModel
+@{
+    ViewData["Title"] = L["Orgs.Title"].Value;
+    ViewData["NavKey"] = "explore";
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["Explore.Title"].Value, "/Explore"), (L["Orgs.Title"].Value, null) };
+}
+
+<partial name="Explore/_OwnerList" model="Model" />

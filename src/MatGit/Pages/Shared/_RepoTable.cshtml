@@ -1,0 +1,49 @@
+@model (List<RepoRow> Items, string Zone, bool Admin)
+@* A list of repositories: the name leads to it (with its state as pills), then its numbers; an administrator also gets the settings in the row. *@
+<mg-table caption="@L["Repos.Title"]">
+    <thead>
+        <tr>
+            <th scope="col">@L["Common.Name"]</th>
+            <th scope="col" class="mat-num mat-hide-sm">@L["Repos.Stars"]</th>
+            <th scope="col" class="mat-num mat-hide-md">@L["Issues.Title"]</th>
+            <th scope="col" class="mat-num mat-hide-md">@L["Repos.Size"]</th>
+            <th scope="col">@L["Repos.Sort.Updated"]</th>
+            <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var r in Model.Items)
+        {
+            <tr>
+                <td data-label="@L["Common.Name"]">
+                    <a class="mg-name" href="@r.Url">@Ui.Icon(r.IsPrivate ? "lock" : "repo")<span>@r.FullName</span></a>
+                    @if (r.IsPrivate || r.IsFork || r.IsArchived)
+                    {
+                        <span class="mg-pills mg-inline">
+                            @if (r.IsPrivate) { <span class="mat-pill mat-pill--warn">@L["Repos.Private"]</span> }
+                            @if (r.IsFork) { <span class="mat-pill mat-pill--plain">@L["Repos.Fork.Pill"]</span> }
+                            @if (r.IsArchived) { <span class="mat-pill mat-pill--info">@L["Repos.Archived"]</span> }
+                        </span>
+                    }
+                    @if (!string.IsNullOrEmpty(r.Description))
+                    {
+                        <small class="mg-block mg-muted">@r.Description</small>
+                    }
+                </td>
+                <td data-label="@L["Repos.Stars"]" class="mat-num mat-mono mat-hide-sm">@r.Stars</td>
+                <td data-label="@L["Issues.Title"]" class="mat-num mat-mono mat-hide-md">@r.OpenIssues</td>
+                <td data-label="@L["Repos.Size"]" class="mat-num mat-mono mat-hide-md">@Ui.Bytes(r.Size)</td>
+                <td data-label="@L["Repos.Sort.Updated"]"><time datetime="@r.Changed.ToString("o")" title="@Dates.Stamp(r.Changed, Model.Zone)">@Ago.Of(r.Changed, Model.Zone)</time></td>
+                <td class="mat-table__cell-actions">
+                    <div class="mat-table__actions">
+                        @if (Model.Admin)
+                        {
+                            <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/settings" aria-label="@L["Common.EditNamed", r.FullName]" data-tip="@L["Repos.Tab.Settings"]">@Ui.Icon("settings")</a>
+                        }
+                        <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url" aria-label="@L["Common.OpenNamed", r.FullName]" data-tip="@L["Common.Open"]">@Ui.Icon("chevron-right")</a>
+                    </div>
+                </td>
+            </tr>
+        }
+    </tbody>
+</mg-table>

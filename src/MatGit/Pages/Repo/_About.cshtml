@@ -1,0 +1,36 @@
+@model MatGit.Pages.Repo.CodeModel
+@* The card beside the code: what the repository is, how to clone it, its numbers, Star and Fork (the actions of the repository, under its content). *@
+@{
+    var r = Model.Repo;
+}
+<section class="mat-card" aria-labelledby="about-title">
+    <div class="mat-card__head"><h2 class="mat-card__title" id="about-title">@Ui.Icon("info")@L["Repos.About"]</h2></div>
+    <div class="mat-card__body mg-stack">
+        @if (!string.IsNullOrEmpty(r.Description))
+        {
+            <p>@r.Description</p>
+        }
+        @if (!string.IsNullOrEmpty(r.Website))
+        {
+            <p><a class="mg-name" href="@r.Website" rel="nofollow noopener">@Ui.Icon("globe")<span class="mg-clip">@r.Website</span></a></p>
+        }
+        <partial name="_Commands" model="@(new List<(string, string)> { (L["Code.CloneHttps"].Value, Model.CloneUrl) })" />
+        <dl class="mat-kv mg-kv-tight">
+            <dt>@Ui.Icon("star")@L["Repos.Stars"]</dt><dd class="mat-mono">@r.Stars</dd>
+            <dt>@Ui.Icon("fork")@L["Repos.Forks"]</dt><dd class="mat-mono">@r.Forks</dd>
+            <dt>@Ui.Icon("hard-drive")@L["Repos.Size"]</dt><dd class="mat-mono">@Ui.Bytes(r.Size)</dd>
+            @if (r.LastPush is { } push)
+            {
+                <dt>@Ui.Icon("upload")@L["Repos.LastPush"]</dt><dd>@Ago.Of(push, Model.Zone)</dd>
+            }
+        </dl>
+        @if (Model.SignedIn)
+        {
+            <form method="post" class="mat-btn-row mat-btn-row--plain">
+                <input type="hidden" name="on" value="@(Model.Starred ? "false" : "true")" />
+                <button type="submit" class="mat-btn mat-btn--secondary" formaction="@r.Url?handler=Star">@Ui.Icon("star")<span>@L[Model.Starred ? "Repos.Unstar" : "Repos.Star"]</span></button>
+                <a class="mat-btn mat-btn--secondary" href="@r.Url/fork">@Ui.Icon("fork")<span>@L["Repos.Fork"]</span></a>
+            </form>
+        }
+    </div>
+</section>

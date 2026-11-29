@@ -1,0 +1,29 @@
+@model CommitListModel
+@* A list of commits: the message leads to the commit, the id is mono, the folder icon opens the code at that commit. *@
+<mg-table caption="@L["Commits.Title"]">
+    <thead>
+        <tr>
+            <th scope="col">@L["Commits.Col.Message"]</th>
+            <th scope="col" class="mat-hide-sm">@L["Commits.Col.Author"]</th>
+            <th scope="col">@L["Commits.Col.Date"]</th>
+            <th scope="col">@L["Commits.Col.Id"]</th>
+            <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var c in Model.Commits)
+        {
+            <tr>
+                <td data-label="@L["Commits.Col.Message"]"><a class="mg-commit-subject" href="@Model.Repo.Url/commit/@c.Id">@c.Subject</a>@if (c.IsMerge) { <span class="mat-pill mat-pill--plain mg-ml">@L["Commits.Merge"]</span> }</td>
+                <td data-label="@L["Commits.Col.Author"]" class="mat-hide-sm"><span class="mg-person"><span class="mat-avatar mat-avatar--sm" aria-hidden="true">@Ui.Initials(c.Author.Name)</span><span>@c.Author.Name</span></span></td>
+                <td data-label="@L["Commits.Col.Date"]"><time datetime="@c.Committer.When.ToString("o")" title="@Dates.Stamp(c.Committer.When.UtcDateTime, Model.Zone)">@Ago.Of(c.Committer.When, Model.Zone)</time></td>
+                <td data-label="@L["Commits.Col.Id"]"><a class="mat-mono" href="@Model.Repo.Url/commit/@c.Id">@c.ShortId[..Math.Min(8, c.ShortId.Length)]</a></td>
+                <td class="mat-table__cell-actions">
+                    <div class="mat-table__actions">
+                        <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@Model.Repo.Url/src/@c.Id" aria-label="@L["Commits.Browse"]" data-tip="@L["Commits.Browse"]">@Ui.Icon("folder-open")</a>
+                    </div>
+                </td>
+            </tr>
+        }
+    </tbody>
+</mg-table>

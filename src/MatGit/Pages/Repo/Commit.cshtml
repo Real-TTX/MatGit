@@ -1,0 +1,51 @@
+@page "/{owner}/{repo}/commit/{sha}"
+@model MatGit.Pages.Repo.CommitModel
+@{
+    var r = Model.Repo;
+    var c = Model.Commit;
+    ViewData["Title"] = $"{c.Subject} · {c.ShortId[..Math.Min(8, c.ShortId.Length)]} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (L["Commits.Title"].Value, r.Url + "/commits"), (c.Id[..8], null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+
+<section class="mat-card mg-commit" aria-labelledby="commit-title">
+    <div class="mat-card__body mg-stack">
+        <h2 class="mg-commit__title" id="commit-title">@c.Subject</h2>
+        @if (!string.IsNullOrWhiteSpace(c.Body))
+        {
+            <pre class="mg-pre mg-commit__body">@c.Body</pre>
+        }
+        <dl class="mat-kv">
+            <dt>@L["Commits.Col.Author"]</dt>
+            <dd><span class="mg-person"><span class="mat-avatar mat-avatar--sm" aria-hidden="true">@Ui.Initials(c.Author.Name)</span><span>@c.Author.Name</span></span> · <time datetime="@c.Author.When.ToString("o")">@Dates.Stamp(c.Author.When.UtcDateTime, Model.Zone)</time></dd>
+            @if (c.Committer.Name != c.Author.Name || c.Committer.Email != c.Author.Email)
+            {
+                <dt>@L["Commits.Committer"]</dt>
+                <dd>@c.Committer.Name · <time datetime="@c.Committer.When.ToString("o")">@Dates.Stamp(c.Committer.When.UtcDateTime, Model.Zone)</time></dd>
+            }
+            <dt>@L["Commits.Col.Id"]</dt>
+            <dd class="mat-mono mg-digest">@c.Id</dd>
+            <dt>@L[c.Parents.Count == 1 ? "Commits.Parent" : "Commits.Parents"]</dt>
+            <dd>
+                @if (c.Parents.Count == 0)
+                {
+                    <span class="mg-muted">@L["Commits.Root"]</span>
+                }
+                @foreach (var p in c.Parents)
+                {
+                    <a class="mat-mono" href="@r.Url/commit/@p">@p[..8]</a>
+                }
+            </dd>
+        </dl>
+    </div>
+</section>
+
+<div class="mat-actions">
+    <a class="mat-btn mat-btn--secondary" href="@r.Url/src/@c.Id">@Ui.Icon("folder-open")<span>@L["Commits.Browse"]</span></a>
+    <a class="mat-btn mat-btn--ghost" href="@r.Url/commits">@Ui.Icon("back")<span>@L["Commits.All"]</span></a>
+</div>
+
+<partial name="Repo/_Diff" model="@(new DiffModel(r, Model.Diff, c.Id))" />

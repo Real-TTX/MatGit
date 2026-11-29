@@ -1,0 +1,36 @@
+@page "/{owner}/{repo}/find/{**path}"
+@model MatGit.Pages.Repo.FindModel
+@{
+    var r = Model.Repo;
+    ViewData["Title"] = $"{L["Code.Find"].Value} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (L["Code.Find"].Value, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    @if (Model.Items.Count == 0)
+    {
+        <partial name="_Empty" model="@(new EmptyStateModel("search", L[Model.Toolbar.SearchActive ? "Lists.NoMatch" : "Code.Find.Start"].Value, L[Model.Toolbar.SearchActive ? "Lists.ChangeTools" : "Code.Find.Text"].Value, false))" />
+    }
+    else
+    {
+        <ul class="mat-itemlist mat-itemlist--inset">
+            @foreach (var path in Model.Items)
+            {
+                <li class="mat-item">
+                    <a class="mat-item__main" href="@r.Url/src/@Model.At.RefUrl/@GitNames.UrlPath(path)">
+                        <span class="mat-item__lead">@Ui.Icon("file")</span>
+                        <span class="mat-item__body"><span class="mat-item__title mat-mono">@GitNames.FileName(path)</span><span class="mat-item__text mat-mono">@path</span></span>
+                    </a>
+                </li>
+            }
+        </ul>
+    }
+    <div class="mat-actions">
+        <a class="mat-btn mat-btn--secondary" href="@r.Url/src/@Model.At.RefUrl">@Ui.Icon("back")<span>@L["Code.BackToCode"]</span></a>
+    </div>
+</div>

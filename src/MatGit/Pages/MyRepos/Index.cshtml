@@ -1,0 +1,25 @@
+@page "/Repositories"
+@model MatGit.Pages.MyRepos.IndexModel
+@{
+    ViewData["Title"] = L["Repos.Mine"].Value;
+    ViewData["PageSub"] = L["Repos.Mine.Sub"].Value;
+    ViewData["NavKey"] = "repositories";
+}
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    @if (Model.List.Items.Count == 0)
+    {
+        var first = Model.Toolbar.Total == 0;
+        <partial name="_Empty" model="@(new EmptyStateModel("repo", L[first ? "Repos.Empty" : "Lists.NoMatch"].Value, L[first ? "Repos.EmptyText" : "Lists.ChangeTools"].Value, first, "/Repositories/New", L["Repos.New"].Value, Model.Toolbar.UrlReset()))" />
+    }
+    else
+    {
+        <partial name="_RepoTable" model="@((Model.List.Items, Model.Zone, false))" />
+    }
+    <partial name="_Pager" model="Model.Pager" />
+    <div class="mat-actions">
+        <a class="mat-btn mat-btn--primary" href="/Repositories/New">@Ui.Icon("plus")<span>@L["Repos.New"]</span></a>
+        <a class="mat-btn mat-btn--secondary" href="/Repositories/New?import=1">@Ui.Icon("download")<span>@L["Repos.Import"]</span></a>
+    </div>
+</div>

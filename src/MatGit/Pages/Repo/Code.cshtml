@@ -1,0 +1,254 @@
+@page "/{owner}/{repo}"
+@model MatGit.Pages.Repo.CodeModel
+@{
+    var r = Model.Repo;
+    var at = Model.At;
+    var title = at is null || at.Path.Length == 0 ? r.FullName : $"{GitNames.FileName(at.Path)} · {r.FullName}";
+    ViewData["Title"] = title;
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Robots"] = r.IsPrivate ? "noindex" : "index,follow";
+    ViewData["Description"] = r.Description;
+    var crumbs = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url) };
+    foreach (var (name, url) in Model.PathParts())
+    {
+        crumbs.Add((name, url));
+    }
+
+    ViewData["Crumbs"] = crumbs;
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+
+@if (r.IsEmpty)
+{
+    <div class="mat-cols">
+        <div class="mat-col-12 mat-col-lg-8">
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("rocket")@L["Code.Empty.Title"]</h2></div>
+                <div class="mat-card__body mg-stack">
+                    <p>@L["Code.Empty.Text"]</p>
+                    <partial name="_Commands" model="@(new List<(string, string)> { (L["Code.CloneHttps"].Value, Model.CloneUrl) })" />
+                    <h3 class="mg-h3">@L["Code.Empty.New"]</h3>
+                    <pre class="mg-pre">git init -b @r.DefaultBranch
+git add .
+git commit -m "First commit"
+git remote add origin @Model.CloneUrl
+git push -u origin @r.DefaultBranch</pre>
+                    <h3 class="mg-h3">@L["Code.Empty.Existing"]</h3>
+                    <pre class="mg-pre">git remote add origin @Model.CloneUrl
+git push -u origin --all
+git push origin --tags</pre>
+                    <p class="mg-muted">@L["Code.Empty.Token"] <a href="/Account/Tokens">@L["Tokens.Title"]</a></p>
+                </div>
+            </div>
+            @if (r.CanWrite)
+            {
+                <div class="mat-actions">
+                    <a class="mat-btn mat-btn--primary" href="@r.Url/new/@GitNames.UrlPath(r.DefaultBranch)">@Ui.Icon("plus")<span>@L["Files.New"]</span></a>
+                </div>
+            }
+        </div>
+    </div>
+}
+else if (at is not null)
+{
+    <div class="mat-toolbar mg-code-tools" role="toolbar" aria-label="@L["Code.Tools"]">
+        <partial name="Repo/_RefDialog" model="Model.Refs" />
+        <nav class="mg-path" aria-label="@L["Code.Path"]">
+            <a href="@r.Url/src/@at.RefUrl">@r.Name</a>
+            @foreach (var (name, url) in Model.PathParts())
+            {
+                <span aria-hidden="true">/</span><a href="@url">@name</a>
+            }
+        </nav>
+        <span class="mat-toolbar__spacer"></span>
+        <form class="mg-find" method="get" action="@r.Url/find/@at.RefUrl" role="search">
+            <div class="mat-input-icon mat-toolbar__search">
+                @Ui.Icon("search")
+                <input class="mat-input" type="search" id="find-q" name="q" placeholder="@L["Code.Find"]" aria-label="@L["Code.Find"]" autocomplete="off" enterkeyhint="search" data-shortcut="t" />
+            </div>
+        </form>
+        @if (Model.Folder is not null)
+        {
+            <span class="mat-toolbar__info"><a class="mg-name" href="@r.Url/commits/@at.RefUrl@(at.Path.Length > 0 ? "/" + at.PathUrl : "")">@Ui.Icon("history")<span>@L[Model.Folder.CommitCount == 1 ? "Code.CommitOne" : "Code.Commits", Model.Folder.CommitCount]</span></a></span>
+        }
+    </div>
+
+    @if (Model.Folder is { } folder)
+    {
+        <div class="mat-cols">
+            <div class="mat-col-12 @(at.Path.Length == 0 ? "mat-col-lg-9" : "")">
+                <div class="mat-list">
+                    @if (folder.LastCommit is { } last)
+                    {
+                        <div class="mg-lastcommit">
+                            <span class="mat-avatar mat-avatar--sm" aria-hidden="true">@Ui.Initials(last.Author.Name)</span>
+                            <strong>@last.Author.Name</strong>
+                            <a class="mg-commit-subject" href="@r.Url/commit/@last.Id">@last.Subject</a>
+                            <span class="mat-toolbar__spacer"></span>
+                            <a class="mat-mono" href="@r.Url/commit/@last.Id">@last.Id[..8]</a>
+                            <time class="mg-muted" datetime="@last.Committer.When.ToString("o")" title="@Dates.Stamp(last.Committer.When.UtcDateTime, Model.Zone)">@Ago.Of(last.Committer.When, Model.Zone)</time>
+                        </div>
+                    }
+                    <mg-table caption="@L["Code.Files"]">
+                        <thead>
+                            <tr>
+                                <th scope="col">@L["Common.Name"]</th>
+                                <th scope="col" class="mat-hide-sm">@L["Code.LastCommit"]</th>
+                                <th scope="col" class="mg-nowrap">@L["Code.Changed"]</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (at.Path.Length > 0)
+                            {
+                                var up = GitNames.Parent(at.Path);
+                                <tr>
+                                    <td data-label="@L["Common.Name"]"><a class="mg-name" href="@r.Url/src/@at.RefUrl@(up.Length > 0 ? "/" + GitNames.UrlPath(up) : "")">@Ui.Icon("folder")<span>..</span></a></td>
+                                    <td data-label="@L["Code.LastCommit"]" class="mat-hide-sm"></td>
+                                    <td data-label="@L["Code.Changed"]"></td>
+                                </tr>
+                            }
+                            @foreach (var item in folder.Entries)
+                            {
+                                var e = item.Entry;
+                                var icon = e.Kind switch { GitEntryKind.Folder => "folder", GitEntryKind.Submodule => "box", GitEntryKind.Link => "link", _ => "file" };
+                                <tr>
+                                    <td data-label="@L["Common.Name"]">
+                                        @if (e.Kind == GitEntryKind.Submodule)
+                                        {
+                                            <span class="mg-name">@Ui.Icon(icon)<span>@e.Name</span><small class="mat-mono mg-muted">@e.ObjectId[..8]</small></span>
+                                        }
+                                        else
+                                        {
+                                            <a class="mg-name" href="@Model.EntryUrl(e)">@Ui.Icon(icon, e.Kind == GitEntryKind.Folder ? "mg-folder-icon" : null)<span>@e.Name</span></a>
+                                        }
+                                    </td>
+                                    <td data-label="@L["Code.LastCommit"]" class="mat-hide-sm">
+                                        @if (item.LastCommit is { } lc)
+                                        {
+                                            <a class="mg-muted mg-clip" href="@r.Url/commit/@lc.Id">@lc.Subject</a>
+                                        }
+                                    </td>
+                                    <td data-label="@L["Code.Changed"]" class="mg-nowrap">
+                                        @if (item.LastCommit is { } lc2)
+                                        {
+                                            <time class="mg-muted" datetime="@lc2.Date.ToString("o")" title="@Dates.Stamp(lc2.Date.UtcDateTime, Model.Zone)">@Ago.Of(lc2.Date, Model.Zone)</time>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </mg-table>
+                    <div class="mat-actions">
+                        @if (Model.CanEditHere)
+                        {
+                            <a class="mat-btn mat-btn--primary" href="@r.Url/new/@at.RefUrl@(at.Path.Length > 0 ? "/" + at.PathUrl : "")">@Ui.Icon("plus")<span>@L["Files.New"]</span></a>
+                        }
+                        <a class="mat-btn mat-btn--secondary" href="@(r.Url + "/archive/" + at.RefUrl + ".zip")" download>@Ui.Icon("download")<span>@L["Code.DownloadZip"]</span></a>
+                        <a class="mat-btn mat-btn--ghost" href="@(r.Url + "/archive/" + at.RefUrl + ".tar.gz")" download>@Ui.Icon("archive")<span>@L["Code.DownloadTar"]</span></a>
+                    </div>
+                </div>
+
+                @if (folder.ReadmeName is not null && (folder.ReadmeHtml is not null || folder.ReadmeText is not null))
+                {
+                    <section class="mat-card mg-readme" aria-labelledby="readme-title">
+                        <div class="mat-card__head"><h2 class="mat-card__title" id="readme-title">@Ui.Icon("book")@folder.ReadmeName</h2></div>
+                        <div class="mat-card__body">
+                            @if (folder.ReadmeHtml is not null)
+                            {
+                                <div class="mg-markdown">@Html.Raw(folder.ReadmeHtml)</div>
+                            }
+                            else
+                            {
+                                <pre class="mg-pre">@folder.ReadmeText</pre>
+                            }
+                        </div>
+                    </section>
+                }
+            </div>
+
+            @if (at.Path.Length == 0)
+            {
+                <div class="mat-col-12 mat-col-lg-3">
+                    <partial name="Repo/_About" model="Model" />
+                </div>
+            }
+        </div>
+    }
+    else if (Model.Blob is { } file)
+    {
+        var e = file.Entry;
+        <section class="mat-card mg-file" aria-labelledby="file-title">
+            <div class="mat-card__head mg-file__head">
+                <h2 class="mat-card__title mat-mono" id="file-title">@Ui.Icon("file")@e.Name</h2>
+                <span class="mg-muted mg-file__meta">
+                    @if (!file.IsBinary)
+                    {
+                        <span>@L["Code.Lines", file.LineCount]</span>
+                    }
+                    <span>@Ui.Bytes(e.Size)</span>
+                    @if (file.Language is not null)
+                    {
+                        <span>@file.Language</span>
+                    }
+                </span>
+            </div>
+            @if (file.LastCommit is { } last)
+            {
+                <div class="mg-lastcommit mg-lastcommit--file">
+                    <span class="mat-avatar mat-avatar--sm" aria-hidden="true">@Ui.Initials(last.Author.Name)</span>
+                    <strong>@last.Author.Name</strong>
+                    <a class="mg-commit-subject" href="@r.Url/commit/@last.Id">@last.Subject</a>
+                    <span class="mat-toolbar__spacer"></span>
+                    <time class="mg-muted" datetime="@last.Committer.When.ToString("o")">@Ago.Of(last.Committer.When, Model.Zone)</time>
+                </div>
+            }
+            <div class="mg-file__body">
+                @if (file.IsImage)
+                {
+                    <div class="mg-image"><img src="@Model.RawUrl" alt="@e.Name" loading="lazy" /></div>
+                }
+                else if (file.IsBinary)
+                {
+                    <p class="mg-diff__note">@L[file.TooLarge ? "Code.TooLarge" : "Code.Binary"]</p>
+                }
+                else if (file.MarkdownHtml is not null && !Model.Plain)
+                {
+                    <div class="mg-markdown mg-markdown--file">@Html.Raw(file.MarkdownHtml)</div>
+                }
+                else
+                {
+                    <div class="mg-code" role="region" aria-label="@e.Name" tabindex="0">
+                        <table class="mg-code__table">
+                            <tbody>
+                                @for (var i = 0; i < file.Lines.Count; i++)
+                                {
+                                    var n = i + 1;
+                                    <tr id="L@(n)"><td class="mg-ln"><a href="#L@(n)" aria-label="@L["Code.Line", n]">@n</a></td><td class="mg-code__text">@Html.Raw(file.Lines[i])</td></tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </section>
+        <div class="mat-btn-row mg-btn-row">
+            @if (Model.CanEditHere && !file.IsBinary)
+            {
+                <a class="mat-btn mat-btn--primary" href="@r.Url/edit/@at.RefUrl/@at.PathUrl">@Ui.Icon("edit")<span>@L["Files.Edit"]</span></a>
+            }
+            <a class="mat-btn mat-btn--secondary mg-btn-collapse" href="@Model.RawUrl" aria-label="@L["Code.Raw"]" data-tip="@L["Code.Raw"]">@Ui.Icon("file-text")<span>@L["Code.Raw"]</span></a>
+            <a class="mat-btn mat-btn--secondary mg-btn-collapse" href="@r.Url/commits/@at.RefUrl/@at.PathUrl" aria-label="@L["Code.History"]" data-tip="@L["Code.History"]">@Ui.Icon("history")<span>@L["Code.History"]</span></a>
+            @if (file.MarkdownHtml is not null)
+            {
+                <a class="mat-btn mat-btn--ghost mg-btn-collapse" href="@(Model.Plain ? Model.EntryUrl(e) : Model.EntryUrl(e) + "?plain=1")" aria-label="@L[Model.Plain ? "Code.Rendered" : "Code.Source"]" data-tip="@L[Model.Plain ? "Code.Rendered" : "Code.Source"]">@Ui.Icon("code")<span>@L[Model.Plain ? "Code.Rendered" : "Code.Source"]</span></a>
+            }
+            <a class="mat-btn mat-btn--ghost mg-btn-collapse" href="@Model.RawUrl" download="@e.Name" aria-label="@L["Code.Download"]" data-tip="@L["Code.Download"]">@Ui.Icon("download")<span>@L["Code.Download"]</span></a>
+        </div>
+    }
+}
+
+@section Scripts {
+    <script src="~/js/repo.js" asp-append-version="true"></script>
+}

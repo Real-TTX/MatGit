@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MatGit/MatGit.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MatGit.Tests/MatGit.Tests.csproj" />
+  </Folder>
+</Solution>

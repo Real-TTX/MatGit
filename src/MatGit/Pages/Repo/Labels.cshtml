@@ -1,0 +1,72 @@
+@page "/{owner}/{repo}/labels"
+@model MatGit.Pages.Repo.LabelsModel
+@{
+    var r = Model.Repo;
+    ViewData["Title"] = $"{L["Labels.Title"].Value} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (L["Issues.Title"].Value, r.Url + "/issues"), (L["Labels.Title"].Value, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+
+    @if (Model.Items.Count == 0)
+    {
+        var first = Model.Toolbar.Total == 0;
+        <partial name="_Empty" model="@(new EmptyStateModel("tag", L[first ? "Labels.Empty" : "Lists.NoMatch"].Value, L[first ? "Labels.EmptyText" : "Lists.ChangeTools"].Value, first && r.CanWrite, r.Url + "/labels/edit", L["Labels.New"].Value, Model.Toolbar.UrlReset()))" />
+    }
+    else
+    {
+        <mg-table caption="@L["Labels.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["Common.Name"]</th>
+                    <th scope="col" class="mat-hide-sm">@L["Common.Description"]</th>
+                    <th scope="col" class="mat-num">@L["Labels.OpenIssues"]</th>
+                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var l in Model.Items)
+                {
+                    <tr>
+                        <td data-label="@L["Common.Name"]">
+                            @if (r.CanWrite)
+                            {
+                                <a class="mat-tag" data-colour="@l.Colour" href="@r.Url/labels/edit?id=@l.Id">@l.Name</a>
+                            }
+                            else
+                            {
+                                <span class="mat-tag" data-colour="@l.Colour">@l.Name</span>
+                            }
+                        </td>
+                        <td data-label="@L["Common.Description"]" class="mat-hide-sm mg-muted">@l.Description</td>
+                        <td data-label="@L["Labels.OpenIssues"]" class="mat-num mat-mono"><a href="@r.Url/issues?label=@l.Id">@l.OpenIssues</a></td>
+                        <td class="mat-table__cell-actions">
+                            <div class="mat-table__actions">
+                                @if (r.CanWrite)
+                                {
+                                    <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/labels/edit?id=@l.Id" aria-label="@L["Common.EditNamed", l.Name]" data-tip="@L["Common.Edit"]">@Ui.Icon("edit")</a>
+                                }
+                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/issues?label=@l.Id&state=all" aria-label="@L["Labels.ShowIssues", l.Name]" data-tip="@L["Issues.Title"]">@Ui.Icon("chevron-right")</a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mg-table>
+    }
+
+    @if (r.CanWrite)
+    {
+        <div class="mat-actions">
+            <a class="mat-btn mat-btn--primary" href="@r.Url/labels/edit">@Ui.Icon("plus")<span>@L["Labels.New"]</span></a>
+            <form method="post" asp-antiforgery="true" action="@r.Url/labels?handler=Defaults">
+                <button type="submit" class="mat-btn mat-btn--secondary">@Ui.Icon("sparkles")<span>@L["Labels.AddDefaults"]</span></button>
+            </form>
+        </div>
+    }
+</div>

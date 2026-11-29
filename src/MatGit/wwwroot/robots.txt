@@ -1,0 +1,22 @@
+# MatGit - the start page, Explore, the pages of people and organizations and the public repositories may be read.
+# Private repositories are never shown to a crawler (they answer 404). What is heavy to make and says nothing new stays out:
+# raw files, archives, diffs of single commits, the history, the search of files, git over HTTP, the accounts and the administration.
+User-agent: *
+Allow: /
+Disallow: /Account/
+Disallow: /Admin/
+Disallow: /api/
+Disallow: /live/
+Disallow: /language
+Disallow: /*/*/raw/
+Disallow: /*/*/archive/
+Disallow: /*/*/commit/
+Disallow: /*/*/commits/
+Disallow: /*/*/find/
+Disallow: /*/*/compare
+Disallow: /*/*/info/refs
+Disallow: /*/*/git-upload-pack
+Disallow: /*/*/git-receive-pack
+Disallow: /*?*tab=files
+
+# Information for language models: /llms.txt

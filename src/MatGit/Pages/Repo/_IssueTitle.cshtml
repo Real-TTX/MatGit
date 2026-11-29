@@ -1,0 +1,12 @@
+@model (IssueView Issue, bool IsMerged, bool IsDraft)
+@* The title of an issue or a pull request with its number and its state (an icon and a word, COLOR-04). *@
+@{
+    var i = Model.Issue;
+    var (icon, tone, word) = i.IsPull
+        ? Model.IsMerged ? ("merge", "mg-state--merged", "Pulls.Merged") : i.IsClosed ? ("pull-closed", "mg-state--closed", "Issues.Closed") : ("pull", "mg-state--open", "Issues.Open")
+        : i.IsClosed ? ("issue-closed", "mg-state--closed", "Issues.Closed") : ("issue", "mg-state--open", "Issues.Open");
+}
+<div class="mg-issue-head">
+    <h2 class="mg-issue-head__title">@i.Title <span class="mg-muted">#@i.Number</span></h2>
+    <span class="mg-state-pill @tone">@Ui.Icon(icon)<span>@L[word]</span></span>
+</div>

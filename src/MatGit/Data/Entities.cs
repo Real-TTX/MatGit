@@ -1,0 +1,479 @@
+namespace MatGit.Data;
+
+/// <summary>What every record has: an Id (BIGINT) and who created and changed it, and when (the columns are filled by <see cref="AppDbContext"/>).</summary>
+public abstract class Entity
+{
+    public long Id { get; set; }
+
+    public DateTime CreateDate { get; set; }
+
+    public long? CreateUserId { get; set; }
+
+    public DateTime UpdateDate { get; set; }
+
+    public long? UpdateUserId { get; set; }
+}
+
+/// <summary>A record that supports soft delete: 0 = deleted, 1 = created, 2 = updated. A deleted record is hidden by a query filter.</summary>
+public abstract class SoftEntity : Entity
+{
+    public const short Deleted = 0;
+    public const short Created = 1;
+    public const short Updated = 2;
+
+    public short UpdateState { get; set; } = Created;
+}
+
+public enum UserRole
+{
+    Admin = 1,
+    User = 2,
+}
+
+/// <summary>A person's account. Its name in the addresses (<c>/matthias/project</c>) is the <see cref="Owner"/> it has: people and organizations share one namespace.</summary>
+public sealed class User : SoftEntity
+{
+    /// <summary>The address to sign in with; unique, stored in lower case.</summary>
+    public string Email { get; set; } = string.Empty;
+
+    public string DisplayName { get; set; } = string.Empty;
+
+    public string PasswordHash { get; set; } = string.Empty;
+
+    public UserRole Role { get; set; } = UserRole.User;
+
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>The IANA time zone dates are shown in.</summary>
+    public string TimeZone { get; set; } = "Europe/Berlin";
+
+    /// <summary>The language of the interface: en or de; empty = the language of the browser.</summary>
+    public string Language { get; set; } = string.Empty;
+
+    public int FailedLogins { get; set; }
+
+    public DateTime? LockoutUntil { get; set; }
+
+    public DateTime? LastLoginDate { get; set; }
+
+    /// <summary>system, light or dark.</summary>
+    public string Theme { get; set; } = "system";
+
+    /// <summary>standard, paper, contrast or oled.</summary>
+    public string Scheme { get; set; } = "standard";
+
+    /// <summary>The person of MatIdentity (the claim <c>sub</c>) this account is linked with; null = a local account only.</summary>
+    public string? ExternalSubject { get; set; }
+
+    /// <summary>Mails about the issues and pull requests the person takes part in (only when MatSMTP is connected).</summary>
+    public bool EmailNotifications { get; set; } = true;
+
+    /// <summary>The name of the person in the addresses (its own row in <c>Owner</c>).</summary>
+    public long OwnerId { get; set; }
+
+    public Owner? Owner { get; set; }
+}
+
+/// <summary>A signed-in browser. The cookie carries the <see cref="Token"/>; the session lives in the database.</summary>
+public sealed class UserSession : Entity
+{
+    public Guid Token { get; set; } = Guid.NewGuid();
+
+    public long UserId { get; set; }
+
+    public User? User { get; set; }
+
+    public DateTime LastSeenDate { get; set; }
+
+    public DateTime ExpiresDate { get; set; }
+
+    public bool IsRevoked { get; set; }
+
+    public string? UserAgent { get; set; }
+
+    public string? IpAddress { get; set; }
+
+    /// <summary>The ID token of a sign-in through MatIdentity (for the sign-out there); null for a local sign-in. A secret: never exported.</summary>
+    public string? IdentityToken { get; set; }
+
+    /// <summary>The session of MatIdentity (the claim <c>sid</c>) this session started with: the back-channel logout ends it by this.</summary>
+    public string? IdentitySessionId { get; set; }
+}
+
+/// <summary>A person or an organization: the first part of the address of every repository it has.</summary>
+public enum OwnerKind
+{
+    User = 1,
+    Organization = 2,
+}
+
+/// <summary>Who sees an organization and its members.</summary>
+public enum OwnerVisibility
+{
+    /// <summary>Everybody (also without an account, unless the installation asks everybody to sign in).</summary>
+    Public = 0,
+
+    /// <summary>Only its members (and administrators).</summary>
+    Private = 1,
+}
+
+/// <summary>
+/// A name in the addresses: a person (<see cref="OwnerKind.User"/>, the row of its <see cref="User"/>) or an organization. People and organizations share the namespace,
+/// so <see cref="LowerName"/> is unique among the owners that exist; a deleted owner frees its name.
+/// </summary>
+public sealed class Owner : SoftEntity
+{
+    /// <summary>The name as it was written (<c>Matthias</c>); letters, digits, <c>- _ .</c>.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The name in lower case, what addresses are compared with.</summary>
+    public string LowerName { get; set; } = string.Empty;
+
+    public OwnerKind Kind { get; set; } = OwnerKind.User;
+
+    /// <summary>The full name of an organization; for a person it follows the display name of the account.</summary>
+    public string? FullName { get; set; }
+
+    public string? Description { get; set; }
+
+    public string? Website { get; set; }
+
+    public string? Location { get; set; }
+
+    public OwnerVisibility Visibility { get; set; } = OwnerVisibility.Public;
+}
+
+/// <summary>What a person may do in a repository. The levels include each other.</summary>
+public enum AccessLevel
+{
+    None = 0,
+
+    /// <summary>See the code, clone it, open issues and comment.</summary>
+    Read = 1,
+
+    /// <summary>Also push, manage issues, pull requests and labels, merge.</summary>
+    Write = 2,
+
+    /// <summary>Also the settings of the repository, its collaborators and deleting it.</summary>
+    Admin = 3,
+}
+
+/// <summary>A member of an organization: its <see cref="Access"/> holds in every repository of the organization; <see cref="AccessLevel.Admin"/> also manages the organization.</summary>
+public sealed class OrganizationMember : Entity
+{
+    public long OrganizationId { get; set; }
+
+    public Owner? Organization { get; set; }
+
+    public long UserId { get; set; }
+
+    public User? User { get; set; }
+
+    public AccessLevel Access { get; set; } = AccessLevel.Read;
+}
+
+/// <summary>
+/// A repository. Its files are a bare Git repository in the volume, named after its <see cref="Entity.Id"/> (<c>/data/repositories/42.git</c>), so a new name or a new owner
+/// moves nothing on disk. A deleted repository frees its name; its files are removed when it is deleted.
+/// </summary>
+public sealed class Repository : SoftEntity
+{
+    public long OwnerId { get; set; }
+
+    public Owner? Owner { get; set; }
+
+    /// <summary>The name as it was written (<c>MatGit</c>); letters, digits, <c>- _ .</c>, never ending in <c>.git</c>.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    public string LowerName { get; set; } = string.Empty;
+
+    public string? Description { get; set; }
+
+    public string? Website { get; set; }
+
+    /// <summary>Only people with access see a private repository; a public one is read by everybody.</summary>
+    public bool IsPrivate { get; set; }
+
+    /// <summary>An archived repository is read only: nobody pushes, opens or changes issues.</summary>
+    public bool IsArchived { get; set; }
+
+    /// <summary>The branch that is shown first and that pull requests go into by default.</summary>
+    public string DefaultBranch { get; set; } = "main";
+
+    /// <summary>Nothing pushed yet (no branch).</summary>
+    public bool IsEmpty { get; set; } = true;
+
+    public bool HasIssues { get; set; } = true;
+
+    public bool HasPullRequests { get; set; } = true;
+
+    /// <summary>The repository this one is a fork of (null for an original).</summary>
+    public long? ForkOfId { get; set; }
+
+    public Repository? ForkOf { get; set; }
+
+    /// <summary>The size of the files on disk, measured after every push.</summary>
+    public long Size { get; set; }
+
+    public int StarCount { get; set; }
+
+    public int ForkCount { get; set; }
+
+    public int OpenIssueCount { get; set; }
+
+    public int OpenPullCount { get; set; }
+
+    /// <summary>The number the next issue or pull request gets (both share the numbers, #1, #2 …).</summary>
+    public int NextNumber { get; set; } = 1;
+
+    public DateTime? LastPushDate { get; set; }
+}
+
+/// <summary>A person given access to one repository.</summary>
+public sealed class Collaborator : Entity
+{
+    public long RepositoryId { get; set; }
+
+    public Repository? Repository { get; set; }
+
+    public long UserId { get; set; }
+
+    public User? User { get; set; }
+
+    public AccessLevel Access { get; set; } = AccessLevel.Write;
+}
+
+/// <summary>A star of a person on a repository.</summary>
+public sealed class Star : Entity
+{
+    public long RepositoryId { get; set; }
+
+    public Repository? Repository { get; set; }
+
+    public long UserId { get; set; }
+}
+
+/// <summary>
+/// An issue or a pull request (<see cref="IsPull"/>; the pull request has its <see cref="PullRequest"/> beside it). The two share the numbers of a repository.
+/// </summary>
+public sealed class Issue : SoftEntity
+{
+    public long RepositoryId { get; set; }
+
+    public Repository? Repository { get; set; }
+
+    public int Number { get; set; }
+
+    public string Title { get; set; } = string.Empty;
+
+    public string Body { get; set; } = string.Empty;
+
+    /// <summary>Who wrote it; null once the account was erased (the text stays, written by "a deleted account").</summary>
+    public long? AuthorId { get; set; }
+
+    public User? Author { get; set; }
+
+    public bool IsPull { get; set; }
+
+    public bool IsClosed { get; set; }
+
+    public DateTime? ClosedDate { get; set; }
+
+    public long? AssigneeId { get; set; }
+
+    public User? Assignee { get; set; }
+
+    public int CommentCount { get; set; }
+
+    public PullRequest? Pull { get; set; }
+
+    public List<IssueLabel> Labels { get; set; } = [];
+}
+
+/// <summary>How a pull request was merged.</summary>
+public enum MergeStyle
+{
+    /// <summary>A merge commit with both parents.</summary>
+    Merge = 1,
+
+    /// <summary>All changes as one new commit on the base branch.</summary>
+    Squash = 2,
+
+    /// <summary>The base branch is moved to the head (only when nothing happened on the base meanwhile).</summary>
+    FastForward = 3,
+}
+
+/// <summary>
+/// The branches of a pull request: <see cref="HeadBranch"/> of <see cref="HeadRepositoryId"/> (the same repository or a fork of it) into <see cref="BaseBranch"/> of the
+/// repository of the issue. The head is fetched into the base repository as <c>refs/pull/&lt;number&gt;/head</c>, so the base can show and merge it.
+/// </summary>
+public sealed class PullRequest : Entity
+{
+    public long IssueId { get; set; }
+
+    public Issue? Issue { get; set; }
+
+    public long HeadRepositoryId { get; set; }
+
+    public Repository? HeadRepository { get; set; }
+
+    public string HeadBranch { get; set; } = string.Empty;
+
+    public string BaseBranch { get; set; } = string.Empty;
+
+    /// <summary>The commit the head was at, the last time it was fetched.</summary>
+    public string? HeadCommit { get; set; }
+
+    public bool IsMerged { get; set; }
+
+    public DateTime? MergedDate { get; set; }
+
+    public long? MergedById { get; set; }
+
+    public string? MergeCommit { get; set; }
+
+    /// <summary>The commit of the base when it was merged: the diff of a merged pull request stays what it was.</summary>
+    public string? MergeBase { get; set; }
+
+    public MergeStyle? Style { get; set; }
+}
+
+/// <summary>What an entry of the timeline of an issue is.</summary>
+public enum CommentKind
+{
+    Comment = 0,
+    Closed = 1,
+    Reopened = 2,
+    Merged = 3,
+    Renamed = 4,
+    Assigned = 5,
+    Unassigned = 6,
+    Labeled = 7,
+    Pushed = 8,
+}
+
+/// <summary>A comment of an issue or a pull request, or an event of its timeline (closed, reopened, renamed …) with <see cref="Detail"/>.</summary>
+public sealed class IssueComment : SoftEntity
+{
+    public long IssueId { get; set; }
+
+    public Issue? Issue { get; set; }
+
+    /// <summary>Who wrote it; null once the account was erased (the text stays, written by "a deleted account").</summary>
+    public long? AuthorId { get; set; }
+
+    public User? Author { get; set; }
+
+    public CommentKind Kind { get; set; } = CommentKind.Comment;
+
+    public string Body { get; set; } = string.Empty;
+
+    /// <summary>What an event is about (the old title, the label, the commit).</summary>
+    public string? Detail { get; set; }
+}
+
+/// <summary>A label of a repository; its colour is data (a dot next to the name).</summary>
+public sealed class Label : Entity
+{
+    public long RepositoryId { get; set; }
+
+    public Repository? Repository { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary><c>#rrggbb</c>.</summary>
+    public string Colour { get; set; } = "#6b7280";
+
+    public string? Description { get; set; }
+}
+
+public sealed class IssueLabel : Entity
+{
+    public long IssueId { get; set; }
+
+    public Issue? Issue { get; set; }
+
+    public long LabelId { get; set; }
+
+    public Label? Label { get; set; }
+}
+
+/// <summary>What a personal access token may do.</summary>
+public enum TokenScope
+{
+    /// <summary>Clone and pull the repositories the person may read.</summary>
+    Read = 1,
+
+    /// <summary>Also push where the person may write.</summary>
+    Write = 2,
+}
+
+/// <summary>A personal access token: the password for Git over HTTPS. Only its SHA-256 is kept; the secret is shown once.</summary>
+public sealed class AccessToken : Entity
+{
+    public Guid Token { get; set; } = Guid.NewGuid();
+
+    public long UserId { get; set; }
+
+    public User? User { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    public TokenScope Scope { get; set; } = TokenScope.Write;
+
+    public string SecretHash { get; set; } = string.Empty;
+
+    /// <summary>The first characters of the secret, so the person recognises it.</summary>
+    public string SecretPrefix { get; set; } = string.Empty;
+
+    public DateTime? ExpiresDate { get; set; }
+
+    public DateTime? LastUsedDate { get; set; }
+}
+
+/// <summary>What happened (pushed, created, opened, merged …): the feed of the overview and the log of the administration. Never a secret.</summary>
+public sealed class Activity : Entity
+{
+    public long? UserId { get; set; }
+
+    /// <summary>An app of the platform that acted (none yet), or a name for work in the background.</summary>
+    public string? Consumer { get; set; }
+
+    public string Action { get; set; } = string.Empty;
+
+    public long? RepositoryId { get; set; }
+
+    /// <summary>The thing it is about: a repository, a branch, an issue (<c>#12</c>), a person.</summary>
+    public string? Target { get; set; }
+
+    public string? Detail { get; set; }
+
+    /// <summary>The address it leads to (in this app).</summary>
+    public string? Url { get; set; }
+
+    public DateTime OccurredDate { get; set; }
+}
+
+/// <summary>The settings of the installation (one row, Id 1).</summary>
+public sealed class SystemSetting : Entity
+{
+    /// <summary>Anybody may create an account (else only administrators do).</summary>
+    public bool RegistrationOpen { get; set; } = true;
+
+    /// <summary>The public address (clone addresses, links in mails); empty = the address of the request.</summary>
+    public string? PublicUrl { get; set; }
+
+    /// <summary>Only signed-in people see anything (public repositories too).</summary>
+    public bool RequireSignIn { get; set; }
+
+    /// <summary>People may create organizations (else only administrators).</summary>
+    public bool UsersCreateOrganizations { get; set; } = true;
+
+    /// <summary>The branch a new repository starts with.</summary>
+    public string DefaultBranch { get; set; } = "main";
+
+    /// <summary>An import may read from addresses in the local network (off: only addresses on the internet, so nobody reads the services next to MatGit).</summary>
+    public bool ImportFromLocalNetwork { get; set; }
+
+    public DateTime? LastMaintenanceDate { get; set; }
+}

@@ -1,0 +1,52 @@
+@model RefDialogModel
+@*
+    The choice of a branch or a tag (the toolbar of the code and the history): a button that opens a dialog (LIST-03: no select in the toolbar), with a field that
+    filters the list and one link per branch and tag. The id is made by the page, so two can stand on one page.
+*@
+<button type="button" class="mat-btn mat-btn--ghost mat-toolbar__btn mg-ref-btn" data-dialog-open="@Model.Id" aria-haspopup="dialog">
+    @Ui.Icon(Model.Current.Kind == RefKind.Tag ? "tag" : Model.Current.Kind == RefKind.Commit ? "commit" : "branch")<span class="mat-mono">@Model.Current.Ref</span>@Ui.Icon("chevron-down")
+</button>
+<dialog class="mat-dialog mat-dialog--sm" id="@Model.Id" aria-labelledby="@Model.Id-title">
+    <div class="mat-dialog__form">
+        <div class="mat-dialog__head">
+            @Ui.Icon("branch")
+            <h2 class="mat-dialog__title" id="@Model.Id-title">@L["Refs.Choose"]</h2>
+            <button type="button" class="mat-btn mat-btn--ghost mat-btn--icon mat-dialog__close" data-dialog-close aria-label="@L["Common.Dialog.Close"]">@Ui.Icon("x")</button>
+        </div>
+        <div class="mat-dialog__body">
+            <div class="mat-input-icon mg-ref-filter">
+                @Ui.Icon("search")
+                <input class="mat-input" type="search" id="@Model.Id-q" placeholder="@L["Refs.Filter"]" aria-label="@L["Refs.Filter"]" autocomplete="off" data-ref-filter="#@Model.Id-list" />
+            </div>
+            <ul class="mat-itemlist mat-itemlist--compact mg-ref-list" id="@Model.Id-list">
+                @foreach (var b in Model.Branches)
+                {
+                    <li class="mat-item" data-ref-name="@b">
+                        <a class="mat-item__main" href="@Model.Link(b)" aria-current="@(Model.Current.Kind == RefKind.Branch && Model.Current.Ref == b ? "true" : null)">
+                            <span class="mat-item__lead">@Ui.Icon("branch")</span>
+                            <span class="mat-item__body"><span class="mat-item__title mat-mono">@b</span></span>
+                            @if (b == Model.DefaultBranch)
+                            {
+                                <span class="mat-item__end"><span class="mat-pill mat-pill--plain">@L["Branches.Default"]</span></span>
+                            }
+                        </a>
+                    </li>
+                }
+                @foreach (var t in Model.Tags)
+                {
+                    <li class="mat-item" data-ref-name="@t">
+                        <a class="mat-item__main" href="@Model.Link(t)" aria-current="@(Model.Current.Kind == RefKind.Tag && Model.Current.Ref == t ? "true" : null)">
+                            <span class="mat-item__lead">@Ui.Icon("tag")</span>
+                            <span class="mat-item__body"><span class="mat-item__title mat-mono">@t</span></span>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </div>
+        <div class="mat-dialog__foot">
+            <div class="mat-btn-row mat-btn-row--plain">
+                <button type="button" class="mat-btn mat-btn--secondary" data-dialog-close>@L["Common.Cancel"]</button>
+            </div>
+        </div>
+    </div>
+</dialog>

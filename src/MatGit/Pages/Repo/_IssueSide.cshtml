@@ -1,0 +1,40 @@
+@model (RepoView Repo, IssueView Issue, string EditUrl)
+@* Beside the conversation: who it is assigned to, its labels, and Edit for the author and the people who may write. *@
+@{
+    var i = Model.Issue;
+}
+<section class="mat-card" aria-labelledby="issue-side-title">
+    <div class="mat-card__head"><h2 class="mat-card__title" id="issue-side-title">@Ui.Icon("info")@L["Issues.Details"]</h2></div>
+    <div class="mat-card__body">
+        <dl class="mat-kv mg-kv-stack">
+            <dt>@L["Issues.Assignee"]</dt>
+            <dd>@if (i.AssigneeName is not null) { <a class="mg-person" href="/@i.AssigneeName"><span class="mat-avatar mat-avatar--sm" aria-hidden="true">@Ui.Initials(i.AssigneeName)</span><span>@i.AssigneeName</span></a> } else { <span class="mg-muted">@L["Issues.Unassigned"]</span> }</dd>
+            <dt>@L["Labels.Title"]</dt>
+            <dd>
+                @if (i.Labels.Count == 0)
+                {
+                    <span class="mg-muted">@L["Labels.None"]</span>
+                }
+                <span class="mg-pills">
+                    @foreach (var l in i.Labels)
+                    {
+                        <a class="mat-tag" data-colour="@l.Colour" href="@Model.Repo.Url/@(i.IsPull ? "pulls" : "issues")?label=@l.Id&state=all">@l.Name</a>
+                    }
+                </span>
+            </dd>
+            <dt>@L["Issues.OpenedOn"]</dt>
+            <dd>@Dates.Stamp(i.Created, null)</dd>
+            @if (i.ClosedDate is { } closed)
+            {
+                <dt>@L["Issues.ClosedOn"]</dt>
+                <dd>@Dates.Stamp(closed, null)</dd>
+            }
+        </dl>
+    </div>
+</section>
+@if (i.CanEdit)
+{
+    <div class="mat-actions">
+        <a class="mat-btn mat-btn--secondary" href="@Model.EditUrl">@Ui.Icon("edit")<span>@L["Common.Edit"]</span></a>
+    </div>
+}

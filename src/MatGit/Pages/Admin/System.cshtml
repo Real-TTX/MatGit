@@ -1,0 +1,81 @@
+@page "/Admin/System"
+@model MatGit.Pages.Admin.SystemModel
+@{
+    ViewData["Title"] = L["System.Title"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["Admin.Title"].Value, null), (L["System.Title"].Value, null) };
+    var c = Model.Counts;
+}
+
+<mg-tabs label="@L["System.Tabs"]">
+    @foreach (var t in MatGit.Pages.Admin.SystemModel.Tabs)
+    {
+        <mg-tab href="/Admin/System?tab=@t" active="@(Model.Tab == t)">@L["System.Tab." + t]</mg-tab>
+    }
+</mg-tabs>
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-7">
+        <form class="mat-form" method="post" asp-antiforgery="true" action="/Admin/System?tab=@Model.Tab" novalidate>
+            <partial name="_FormSummary" model="ViewData.ModelState" />
+            @if (Model.Tab == "repositories")
+            {
+                <div class="mat-card">
+                    <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("repo")@L["System.Tab.repositories"]</h2></div>
+                    <div class="mat-card__body mat-form">
+                        <mg-field name="DefaultBranch" label="@L["System.DefaultBranch"]" value="@Model.DefaultBranch" mono maxlength="100" hint="@L["System.DefaultBranch.Hint"]" />
+                        <mg-field name="ImportFromLocalNetwork" kind="switch" label="@L["System.ImportLocal"]" value="@Model.ImportFromLocalNetwork.ToString()" hint="@L["System.ImportLocal.Hint"]" />
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="mat-card">
+                    <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("settings")@L["System.Settings"]</h2></div>
+                    <div class="mat-card__body mat-form">
+                        <mg-field name="RegistrationOpen" kind="switch" label="@L["System.RegistrationOpen"]" value="@Model.RegistrationOpen.ToString()" hint="@L["System.RegistrationOpen.Hint"]" />
+                        <mg-field name="RequireSignIn" kind="switch" label="@L["System.RequireSignIn"]" value="@Model.RequireSignIn.ToString()" hint="@L["System.RequireSignIn.Hint"]" />
+                        <mg-field name="UsersCreateOrganizations" kind="switch" label="@L["System.UsersCreateOrgs"]" value="@Model.UsersCreateOrganizations.ToString()" hint="@L["System.UsersCreateOrgs.Hint"]" />
+                        <mg-field name="PublicUrl" kind="url" label="@L["System.PublicUrl"]" value="@Model.PublicUrl" maxlength="300" mono optional disabled="@Model.PublicUrlFixed" placeholder="https://git.example.com"
+                                  hint="@(Model.PublicUrlFixed ? L["System.PublicUrl.Fixed"].Value : L["System.PublicUrl.Hint"].Value)" />
+                    </div>
+                </div>
+            }
+            <mg-buttons save="@L["Common.Save"]" back="/Overview">
+                @if (Model.Tab == "repositories")
+                {
+                    <button type="submit" class="mat-btn mat-btn--secondary mg-btn-collapse" formnovalidate formaction="/Admin/System?handler=CleanUp" data-confirm="@L["System.CleanUp.Confirm"]" data-confirm-ok="@L["System.CleanUp"]" aria-label="@L["System.CleanUp"]" data-tip="@L["System.CleanUp"]">@Ui.Icon("broom")<span>@L["System.CleanUp"]</span></button>
+                }
+            </mg-buttons>
+        </form>
+    </div>
+    <div class="mat-col-12 mat-col-lg-5">
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("info")@L["System.About"]</h2></div>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["System.Version"]</dt><dd class="mat-mono">@AppInfo.Version</dd>
+                    <dt>Git</dt><dd class="mat-mono">@(Model.GitVersion ?? L["System.GitMissing"].Value)</dd>
+                    <dt>@L["System.Database"]</dt><dd class="mat-mono mg-path">@Model.Database</dd>
+                    <dt>@L["System.Store"]</dt><dd class="mat-mono mg-path">@Model.StorePath</dd>
+                    <dt>@L["System.Free"]</dt><dd class="mat-mono">@(Model.FreeBytes >= 0 ? Ui.Bytes(Model.FreeBytes) : "–")</dd>
+                    <dt>@L["System.Mail"]</dt><dd>@(Model.MailText ?? L["System.Mail.Off"].Value)</dd>
+                    <dt>@L["System.LastMaintenance"]</dt><dd>@(Model.Settings.LastMaintenance is { } m ? Dates.Stamp(m, Model.Zone) : L["Common.Never"].Value)</dd>
+                </dl>
+            </div>
+        </div>
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("bar-chart")@L["System.Numbers"]</h2></div>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["Users.Title"]</dt><dd class="mat-mono">@c.Users (@L["System.Admins", c.Admins])</dd>
+                    <dt>@L["Orgs.Title"]</dt><dd class="mat-mono">@c.Organizations</dd>
+                    <dt>@L["Repos.Title"]</dt><dd class="mat-mono">@c.Repositories (@L["System.PrivateCount", c.PrivateRepositories])</dd>
+                    <dt>@L["Issues.Title"]</dt><dd class="mat-mono">@c.OpenIssues</dd>
+                    <dt>@L["Pulls.Title"]</dt><dd class="mat-mono">@c.OpenPulls</dd>
+                    <dt>@L["System.Stored"]</dt><dd class="mat-mono">@Ui.Bytes(c.StoredBytes)</dd>
+                    <dt>@L["Tokens.Title"]</dt><dd class="mat-mono">@c.Tokens</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>

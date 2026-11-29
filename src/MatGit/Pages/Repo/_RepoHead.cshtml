@@ -1,0 +1,54 @@
+@model MatGit.Pages.RepoPageModel
+@*
+    The head of every page of a repository: owner / name with its state (private, archived, a fork), the description, and the areas of the repository as tabs
+    (the page names its tab: RepoPageModel.Tab). Actions do not live here (SHELL-09): they are under the content of each page.
+*@
+@{
+    var r = Model.Repo;
+    var tab = Model.Tab;
+}
+<div class="mat-page__head mg-repo-head">
+    <div class="mat-page__title">
+        <h1 class="mg-repo-title">
+            @Ui.Icon(r.IsPrivate ? "lock" : "repo", "mg-repo-title__icon")
+            <a href="/@r.OwnerName">@r.OwnerName</a><span class="mg-repo-title__sep" aria-hidden="true">/</span><a href="@r.Url">@r.Name</a>
+        </h1>
+        <div class="mg-pills">
+            <span class="mat-pill @(r.IsPrivate ? "mat-pill--warn" : "mat-pill--plain")">@L[r.IsPrivate ? "Repos.Private" : "Repos.Public"]</span>
+            @if (r.IsArchived)
+            {
+                <span class="mat-pill mat-pill--info">@L["Repos.Archived"]</span>
+            }
+            @if (r.ForkOfName is not null)
+            {
+                <span class="mat-pill mat-pill--plain">@Ui.Icon("fork")<span>@L["Repos.ForkOf"] <a href="/@r.ForkOfName">@r.ForkOfName</a></span></span>
+            }
+        </div>
+        @if (!string.IsNullOrEmpty(r.Description))
+        {
+            <p class="mat-page__sub">@r.Description</p>
+        }
+    </div>
+</div>
+
+<mg-tabs label="@L["Repos.Areas"]">
+    <mg-tab href="@r.Url" active="@(tab == "code")">@Ui.Icon("code")<span>@L["Repos.Tab.Code"]</span></mg-tab>
+    @if (r.HasIssues)
+    {
+        <mg-tab href="@r.Url/issues" active="@(tab == "issues")">@Ui.Icon("issue")<span>@L["Issues.Title"]</span>@if (r.OpenIssues > 0) { <span class="mat-badge">@r.OpenIssues</span> }</mg-tab>
+    }
+    @if (r.HasPullRequests)
+    {
+        <mg-tab href="@r.Url/pulls" active="@(tab == "pulls")">@Ui.Icon("pull")<span>@L["Pulls.Title"]</span>@if (r.OpenPulls > 0) { <span class="mat-badge">@r.OpenPulls</span> }</mg-tab>
+    }
+    @if (!r.IsEmpty)
+    {
+        <mg-tab href="@r.Url/commits" active="@(tab == "commits")">@Ui.Icon("history")<span>@L["Commits.Title"]</span></mg-tab>
+        <mg-tab href="@r.Url/branches" active="@(tab == "branches")">@Ui.Icon("branch")<span>@L["Branches.Title"]</span></mg-tab>
+        <mg-tab href="@r.Url/tags" active="@(tab == "tags")">@Ui.Icon("tag")<span>@L["Tags.Title"]</span></mg-tab>
+    }
+    @if (r.CanAdmin)
+    {
+        <mg-tab href="@r.Url/settings" active="@(tab == "settings")">@Ui.Icon("settings")<span>@L["Repos.Tab.Settings"]</span></mg-tab>
+    }
+</mg-tabs>

@@ -1,0 +1,42 @@
+@page "/{owner}/{repo}/issues"
+@model MatGit.Pages.Repo.IssuesModel
+@{
+    var r = Model.Repo;
+    var noun = L[Model.IsPulls ? "Pulls.Title" : "Issues.Title"].Value;
+    ViewData["Title"] = $"{noun} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (noun, null) };
+    var newUrl = Model.IsPulls ? $"{r.Url}/compare" : $"{r.Url}/issues/new";
+    var newLabel = L[Model.IsPulls ? "Pulls.New" : "Issues.New"].Value;
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+
+    @if (Model.List.Items.Count == 0)
+    {
+        var first = Model.Toolbar.Total == 0;
+        <partial name="_Empty" model="@(new EmptyStateModel(Model.IsPulls ? "pull" : "issue", L[first ? (Model.IsPulls ? "Pulls.Empty" : "Issues.Empty") : "Lists.NoMatch"].Value, L[first ? (Model.IsPulls ? "Pulls.EmptyText" : "Issues.EmptyText") : "Lists.ChangeTools"].Value, first && Model.CanOpen, newUrl, newLabel, Model.Toolbar.UrlReset()))" />
+    }
+    else
+    {
+        <partial name="Repo/_IssueTable" model="@(new IssueTableModel(Model.List, false, Model.Zone))" />
+    }
+
+    <partial name="_Pager" model="Model.Pager" />
+
+    <div class="mat-actions">
+        @if (Model.CanOpen)
+        {
+            <a class="mat-btn mat-btn--primary" href="@newUrl">@Ui.Icon("plus")<span>@newLabel</span></a>
+        }
+        else if (!Model.SignedIn)
+        {
+            <a class="mat-btn mat-btn--secondary" href="/Account/Login?returnUrl=@Uri.EscapeDataString(newUrl)">@Ui.Icon("login")<span>@L["Issues.SignInToOpen"]</span></a>
+        }
+        <a class="mat-btn mat-btn--secondary" href="@r.Url/labels">@Ui.Icon("tag")<span>@L["Labels.Title"]</span></a>
+    </div>
+</div>

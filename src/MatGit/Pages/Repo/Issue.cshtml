@@ -1,0 +1,26 @@
+@page "/{owner}/{repo}/issues/{number:int}"
+@model MatGit.Pages.Repo.IssueModel
+@{
+    var r = Model.Repo;
+    var i = Model.Issue;
+    ViewData["Title"] = $"{i.Title} · #{i.Number} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Robots"] = r.IsPrivate ? "noindex" : "index,follow";
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (L["Issues.Title"].Value, r.Url + "/issues"), ("#" + i.Number, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+
+<partial name="Repo/_IssueTitle" model="@((i, false, false))" />
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-9">
+        <partial name="_FormSummary" model="ViewData.ModelState" />
+        <partial name="Repo/_Timeline" model="@(new TimelineModel(r, i, Model.Timeline, Model.Zone))" />
+        <partial name="Repo/_CommentForm" model="@((r, i, $"{r.Url}/issues/{i.Number}"))" />
+    </div>
+    <div class="mat-col-12 mat-col-lg-3">
+        <partial name="Repo/_IssueSide" model="@((r, i, $"{r.Url}/issues/{i.Number}/edit"))" />
+    </div>
+</div>

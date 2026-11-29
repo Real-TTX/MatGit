@@ -1,0 +1,76 @@
+@model (MenuModel Menu, string Area)
+@inject CurrentUser Me
+@*
+    The menus (SHELL-01 .. SHELL-19): one panel per menu of the switcher at the foot (SHELL-15), the one of the page shown.
+    - code:     New repository (the main action), Overview, Repositories, Issues, Organizations, Explore, then the repositories of the person
+    - settings: profile, password, access tokens, my data
+    - admin:    users, organizations, repositories, connections, activity, system (administrators only)
+    A page names what it shows: ViewData["NavKey"] ("overview", "repositories", "issues", "organizations", "explore", "repo-4").
+    A visitor sees Explore only.
+*@
+@{
+    var m = Model.Menu;
+    var path = Context.Request.Path.Value ?? "/";
+    var key = ViewData["NavKey"] as string;
+
+    bool Under(string prefix) => path.Equals(prefix, StringComparison.OrdinalIgnoreCase) || path.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
+    string Cls(bool active) => "mat-nav__item" + (active ? " is-active" : string.Empty);
+    string Cur(bool active) => active ? "page" : null!;
+    string Badge(int n) => n > 99 ? "99+" : n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+}
+<nav class="mat-nav__scroll" aria-label="@L["Shell.Area.Code"]" data-nav-panel="code" hidden="@(Model.Area != "code")">
+    <ul class="mat-nav__list">
+        @if (m.SignedIn)
+        {
+            <li><a class="mat-nav__item mat-nav__item--primary" href="/Repositories/New">@Ui.Icon("plus")<span>@L["Repos.New"]</span></a></li>
+            <li><a class="@Cls(key == "overview")" href="/Overview" aria-current="@Cur(key == "overview")">@Ui.Icon("dashboard")<span>@L["Overview.Title"]</span></a></li>
+            <li><a class="@Cls(key == "repositories")" href="/Repositories" aria-current="@Cur(key == "repositories")">@Ui.Icon("repo")<span>@L["Repos.Mine"]</span></a></li>
+            <li>
+                <a class="@Cls(key == "issues")" href="/Issues" aria-current="@Cur(key == "issues")">@Ui.Icon("issue")<span>@L["Issues.Mine"]</span>
+                    @if (m.Assigned > 0)
+                    {
+                        <span class="mat-nav__badge">@Badge(m.Assigned)<span class="mat-sr-only"> @L["Issues.AssignedToMe"]</span></span>
+                    }
+                </a>
+            </li>
+            <li><a class="@Cls(key == "organizations")" href="/Organizations" aria-current="@Cur(key == "organizations")">@Ui.Icon("users")<span>@L["Orgs.Title"]</span></a></li>
+        }
+        <li><a class="@Cls(key == "explore")" href="/Explore" aria-current="@Cur(key == "explore")">@Ui.Icon("compass")<span>@L["Explore.Title"]</span></a></li>
+
+        @if (m.Repositories.Count > 0)
+        {
+            <li class="mat-nav__group" role="presentation"><span class="mat-nav__group-title">@L["Repos.Recent"]</span></li>
+            @foreach (var r in m.Repositories)
+            {
+                var on = key == "repo-" + r.Id;
+                <li><a class="@Cls(on)" href="@r.Url" aria-current="@Cur(on)" title="@r.FullName">@Ui.Icon(r.IsPrivate ? "lock" : "repo")<span>@r.FullName</span></a></li>
+            }
+        }
+    </ul>
+</nav>
+
+@if (m.SignedIn)
+{
+    <nav class="mat-nav__scroll" aria-label="@L["Settings.Title"]" data-nav-panel="settings" hidden="@(Model.Area != "settings")">
+        <ul class="mat-nav__list">
+            <li><a class="@Cls(path.Equals("/Account", StringComparison.OrdinalIgnoreCase))" href="/Account" aria-current="@Cur(path.Equals("/Account", StringComparison.OrdinalIgnoreCase))">@Ui.Icon("user")<span>@L["Settings.Profile"]</span></a></li>
+            <li><a class="@Cls(Under("/Account/Password"))" href="/Account/Password" aria-current="@Cur(Under("/Account/Password"))">@Ui.Icon("lock")<span>@L["Password.Title"]</span></a></li>
+            <li><a class="@Cls(Under("/Account/Tokens"))" href="/Account/Tokens" aria-current="@Cur(Under("/Account/Tokens"))">@Ui.Icon("key")<span>@L["Tokens.Title"]</span></a></li>
+            <li><a class="@Cls(Under("/Account/Data"))" href="/Account/Data" aria-current="@Cur(Under("/Account/Data"))">@Ui.Icon("database")<span>@L["Data.Title"]</span></a></li>
+        </ul>
+    </nav>
+}
+
+@if (Me.IsAdmin)
+{
+    <nav class="mat-nav__scroll" aria-label="@L["Admin.Title"]" data-nav-panel="admin" hidden="@(Model.Area != "admin")">
+        <ul class="mat-nav__list">
+            <li><a class="@Cls(Under("/Admin/Users"))" href="/Admin/Users" aria-current="@Cur(Under("/Admin/Users"))">@Ui.Icon("user-circle")<span>@L["Users.Title"]</span></a></li>
+            <li><a class="@Cls(Under("/Admin/Organizations"))" href="/Admin/Organizations" aria-current="@Cur(Under("/Admin/Organizations"))">@Ui.Icon("users")<span>@L["Orgs.Title"]</span></a></li>
+            <li><a class="@Cls(Under("/Admin/Repositories"))" href="/Admin/Repositories" aria-current="@Cur(Under("/Admin/Repositories"))">@Ui.Icon("repo")<span>@L["Repos.Title"]</span></a></li>
+            <li><a class="@Cls(Under("/Admin/Connections"))" href="/Admin/Connections" aria-current="@Cur(Under("/Admin/Connections"))">@Ui.Icon("plug")<span>@L["Connections.Title"]</span></a></li>
+            <li><a class="@Cls(Under("/Admin/Activity"))" href="/Admin/Activity" aria-current="@Cur(Under("/Admin/Activity"))">@Ui.Icon("activity")<span>@L["Activity.Title"]</span></a></li>
+            <li><a class="@Cls(Under("/Admin/System"))" href="/Admin/System" aria-current="@Cur(Under("/Admin/System"))">@Ui.Icon("settings")<span>@L["System.Title"]</span></a></li>
+        </ul>
+    </nav>
+}

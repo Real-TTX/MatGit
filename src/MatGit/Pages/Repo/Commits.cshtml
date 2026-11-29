@@ -1,0 +1,39 @@
+@page "/{owner}/{repo}/commits/{**path}"
+@model MatGit.Pages.Repo.CommitsModel
+@{
+    var r = Model.Repo;
+    var at = Model.At;
+    ViewData["Title"] = $"{L["Commits.Title"].Value} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (L["Commits.Title"].Value, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+
+<div class="mat-list">
+    <div class="mat-toolbar" role="toolbar" aria-label="@L["Lists.Tools", L["Commits.Title"]]">
+        <partial name="Repo/_RefDialog" model="Model.Refs" />
+        @if (at.Path.Length > 0)
+        {
+            <span class="mat-chip">@L["Commits.Path"]: <span class="mat-mono">@at.Path</span><a class="mat-chip__x" href="@r.Url/commits/@at.RefUrl" aria-label="@L["Commits.AllPaths"]">@Ui.Icon("x")</a></span>
+        }
+        <span class="mat-toolbar__spacer"></span>
+        <span class="mat-toolbar__info" aria-live="polite">@L[Model.Total == 1 ? "Code.CommitOne" : "Code.Commits", Model.Total]</span>
+    </div>
+
+    @if (Model.Commits.Count == 0)
+    {
+        <partial name="_Empty" model="@(new EmptyStateModel("history", L["Commits.Empty"].Value, L["Commits.EmptyText"].Value, false))" />
+    }
+    else
+    {
+        <partial name="Repo/_CommitList" model="@(new CommitListModel(r, Model.Commits, Model.Zone))" />
+    }
+
+    <partial name="_Pager" model="Model.Pager" />
+</div>
+
+@section Scripts {
+    <script src="~/js/repo.js" asp-append-version="true"></script>
+}

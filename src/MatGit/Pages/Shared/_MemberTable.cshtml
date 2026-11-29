@@ -1,0 +1,54 @@
+@model MemberTableModel
+@* People with a level (the members of an organization, the collaborators of a repository); Remove is the last action of the row and asks first (LIST-08). *@
+@{
+    string LevelKey(AccessLevel a) => a switch { AccessLevel.Admin => "Access.Admin", AccessLevel.Write => "Access.Write", _ => "Access.Read" };
+    string Tone(AccessLevel a) => a switch { AccessLevel.Admin => "mat-pill--accent", AccessLevel.Write => "mat-pill--info", _ => "mat-pill--plain" };
+}
+<section class="mg-section">
+    @if (Model.Note is not null)
+    {
+        <p class="mg-muted">@Model.Note</p>
+    }
+    @if (Model.Items.Count == 0)
+    {
+        <div class="mat-list">
+            <partial name="_Empty" model="@(new EmptyStateModel("users", Model.Caption, Model.EmptyText, false))" />
+        </div>
+    }
+    else
+    {
+        <mg-table caption="@Model.Caption">
+            <thead>
+                <tr>
+                    <th scope="col">@L["Members.Person"]</th>
+                    <th scope="col">@L["Access.Level"]</th>
+                    <th scope="col" class="mat-hide-sm">@L["Members.Since"]</th>
+                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var m in Model.Items)
+                {
+                    <tr>
+                        <td data-label="@L["Members.Person"]">
+                            <a class="mg-person" href="/@m.UserName"><span class="mat-avatar mat-avatar--sm" aria-hidden="true">@Ui.Initials(m.DisplayName)</span><span><strong>@m.DisplayName</strong> <small class="mg-muted">@m.UserName</small></span></a>
+                        </td>
+                        <td data-label="@L["Access.Level"]"><span class="mat-pill @Tone(m.Access)">@L[LevelKey(m.Access)]</span></td>
+                        <td data-label="@L["Members.Since"]" class="mat-hide-sm">@Dates.Stamp(m.Since, null)</td>
+                        <td class="mat-table__cell-actions">
+                            @if (Model.CanRemove && Model.RemoveAction is not null)
+                            {
+                                <div class="mat-table__actions">
+                                    <form method="post" asp-antiforgery="true" action="@Model.RemoveAction" data-confirm="@L["Members.RemoveConfirm", m.DisplayName]" data-confirm-ok="@L["Members.Remove"]">
+                                        <input type="hidden" name="userId" value="@m.UserId" />
+                                        <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm mg-danger" aria-label="@L["Members.RemoveNamed", m.DisplayName]" data-tip="@L["Members.Remove"]">@Ui.Icon("trash")</button>
+                                    </form>
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </mg-table>
+    }
+</section>

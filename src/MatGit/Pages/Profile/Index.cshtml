@@ -1,0 +1,90 @@
+@page "/{owner}"
+@model MatGit.Pages.Profile.IndexModel
+@{
+    var o = Model.Owner;
+    ViewData["Title"] = o.DisplayName == o.Name ? o.Name : $"{o.DisplayName} ({o.Name})";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = Model.IsMe ? "profile" : null;
+    ViewData["Robots"] = "index,follow";
+    ViewData["Description"] = o.Description;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L[o.IsOrganization ? "Orgs.Title" : "Explore.Users"].Value, o.IsOrganization ? "/Explore/Organizations" : "/Explore/Users"), (o.Name, null) };
+}
+
+<div class="mat-page__head mg-owner-head">
+    <span class="mat-avatar mat-avatar--lg" aria-hidden="true">@Ui.Initials(o.DisplayName)</span>
+    <div class="mat-page__title">
+        <h1>@o.DisplayName @if (o.DisplayName != o.Name) { <small class="mg-muted">@o.Name</small> }</h1>
+        @if (!string.IsNullOrEmpty(o.Description))
+        {
+            <p class="mat-page__sub">@o.Description</p>
+        }
+        <p class="mg-owner-facts">
+            @if (o.IsOrganization)
+            {
+                <span class="mat-pill mat-pill--plain">@Ui.Icon("users")<span>@L["Orgs.One"]</span></span>
+                @if (o.Visibility == OwnerVisibility.Private)
+                {
+                    <span class="mat-pill mat-pill--warn">@L["Orgs.Private"]</span>
+                }
+            }
+            @if (!string.IsNullOrEmpty(o.Location))
+            {
+                <span class="mg-name">@Ui.Icon("globe")<span>@o.Location</span></span>
+            }
+            @if (!string.IsNullOrEmpty(o.Website))
+            {
+                <a class="mg-name" href="@o.Website" rel="nofollow noopener">@Ui.Icon("link")<span>@o.Website</span></a>
+            }
+            <span class="mg-name mg-muted">@Ui.Icon("calendar")<span>@L["Explore.JoinedOn", Dates.Stamp(o.Created, Model.Zone)[..10]]</span></span>
+        </p>
+    </div>
+</div>
+
+@if (o.IsOrganization)
+{
+    <mg-tabs label="@o.Name">
+        <mg-tab href="/@o.Name" active="@(Model.View == "repositories")">@Ui.Icon("repo")<span>@L["Repos.Title"]</span></mg-tab>
+        <mg-tab href="/@o.Name?tab=members" active="@(Model.View == "members")">@Ui.Icon("users")<span>@L["Members.Title"]</span></mg-tab>
+    </mg-tabs>
+}
+
+@if (Model.View == "members")
+{
+    <partial name="_MemberTable" model="@(new MemberTableModel(Model.Members, L["Members.Title"].Value, null, false, L["Members.Empty"].Value))" />
+    @if (o.Access >= AccessLevel.Admin)
+    {
+        <div class="mat-actions">
+            <a class="mat-btn mat-btn--primary" href="/Organizations/Members?id=@o.Id">@Ui.Icon("users")<span>@L["Members.Manage"]</span></a>
+        </div>
+    }
+}
+else
+{
+    <div class="mat-list">
+        <partial name="_Toolbar" model="Model.Toolbar" />
+        @if (Model.List.Items.Count == 0)
+        {
+            var first = Model.Toolbar.Total == 0;
+            <partial name="_Empty" model="@(new EmptyStateModel("repo", L[first ? "Owners.NoRepos" : "Lists.NoMatch"].Value, L[first ? "Owners.NoRepos.Text" : "Lists.ChangeTools"].Value, first && Model.CanCreate, $"/Repositories/New?ownerId={o.Id}", L["Repos.New"].Value, Model.Toolbar.UrlReset()))" />
+        }
+        else
+        {
+            <partial name="_RepoTable" model="@((Model.List.Items, Model.Zone, false))" />
+        }
+        <partial name="_Pager" model="Model.Pager" />
+        <div class="mat-actions">
+            @if (Model.CanCreate)
+            {
+                <a class="mat-btn mat-btn--primary" href="/Repositories/New?ownerId=@o.Id">@Ui.Icon("plus")<span>@L["Repos.New"]</span></a>
+            }
+            @if (Model.IsMe)
+            {
+                <a class="mat-btn mat-btn--secondary" href="/Account">@Ui.Icon("edit")<span>@L["Owners.EditProfile"]</span></a>
+            }
+            else if (o.IsOrganization && o.Access >= AccessLevel.Admin)
+            {
+                <a class="mat-btn mat-btn--secondary" href="/Organizations/Edit?id=@o.Id">@Ui.Icon("settings")<span>@L["Orgs.Settings"]</span></a>
+            }
+        </div>
+    </div>
+}

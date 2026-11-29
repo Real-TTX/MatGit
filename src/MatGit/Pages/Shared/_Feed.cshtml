@@ -1,0 +1,31 @@
+@model (List<ActivityRow> Rows, string Zone)
+@* What happened, newest first: a list of rows (LIST-15), each with its icon, its sentence and how long ago; the row leads to what it is about. *@
+@if (Model.Rows.Count == 0)
+{
+    <p class="mg-muted">@L["Feed.Empty"]</p>
+}
+else
+{
+    <ul class="mat-itemlist mat-itemlist--compact mg-feed">
+        @foreach (var a in Model.Rows)
+        {
+            var (icon, text) = ActivityText.Describe(a);
+            <li class="mat-item">
+                @if (a.Url is not null)
+                {
+                    <a class="mat-item__main" href="@a.Url">
+                        <span class="mat-item__lead">@Ui.Icon(icon)</span>
+                        <span class="mat-item__body"><span class="mat-item__title">@text</span><span class="mat-item__text"><time datetime="@a.Date.ToString("o")">@Ago.Of(a.Date, Model.Zone)</time></span></span>
+                    </a>
+                }
+                else
+                {
+                    <div class="mat-item__main">
+                        <span class="mat-item__lead">@Ui.Icon(icon)</span>
+                        <span class="mat-item__body"><span class="mat-item__title">@text</span><span class="mat-item__text"><time datetime="@a.Date.ToString("o")">@Ago.Of(a.Date, Model.Zone)</time></span></span>
+                    </div>
+                }
+            </li>
+        }
+    </ul>
+}

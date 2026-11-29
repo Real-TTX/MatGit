@@ -1,0 +1,34 @@
+# MatGit
+
+> MatGit is a self-hosted Git server with a web interface, an alternative to Gitea: repositories (clone and push over HTTPS with the smart HTTP protocol of git), their code, commits, branches and tags, issues with labels and an assignee, pull requests from branches and forks with merge, squash or fast-forward, people and organizations. Part of the Mat family of self-hosted apps.
+
+Public repositories of public owners can be read without an account (unless the installation asks everybody to sign in); private ones only by the people who have access. The interface is available in English and German.
+
+## Addresses
+
+- `/{owner}`: a person or an organization with its repositories (organizations also `?tab=members`).
+- `/{owner}/{repo}`: the code of the default branch with the README; `/{owner}/{repo}/src/{ref}/{path}`: a folder or a file at a branch, a tag or a commit.
+- `/{owner}/{repo}/raw/{ref}/{path}`: a file as it is; `/{owner}/{repo}/archive/{ref}.zip` and `.tar.gz`: an archive.
+- `/{owner}/{repo}/commits/{ref}/{path}`: the history; `/{owner}/{repo}/commit/{id}`: one commit with its diff.
+- `/{owner}/{repo}/branches`, `/{owner}/{repo}/tags`, `/{owner}/{repo}/labels`.
+- `/{owner}/{repo}/issues` and `/{owner}/{repo}/issues/{number}`; `/{owner}/{repo}/pulls` and `/{owner}/{repo}/pulls/{number}` (`?tab=commits`, `?tab=files`).
+- `/Explore`, `/Explore/Users`, `/Explore/Organizations`: everything a visitor may read.
+
+## Git
+
+- Clone: `git clone https://<host>/{owner}/{repo}.git`. A private repository and every push ask for a user name and a password: the user name of the account and a personal access token (`mgt_…`, made under Account → Access tokens; read only, or read and write). A local account may also use its password.
+- Protocol versions 0, 1 and 2 of git are served; partial clones (`--filter`) are allowed.
+
+## What people can do
+
+- Create repositories (empty, with a README and a .gitignore, or imported from GitHub, GitLab, Gitea or any https address), fork them, star them, change their settings (name, description, website, visibility, archived, default branch, issues and pull requests on or off) and their collaborators (read, write, administrator).
+- Read code with line numbers and highlighting, Markdown rendered, pictures shown; find a file by its path; edit, create, rename and delete files in the browser, on a branch or on a new branch for a pull request.
+- Open issues and pull requests, comment in Markdown, set labels and an assignee, close and reopen; merge a pull request when it has no conflicts.
+- Create organizations, give members a level in all of their repositories.
+- Get mails about the issues and pull requests they take part in (when MatSMTP is connected); download everything the app keeps about them (JSON) and delete their account.
+
+## Interfaces
+
+- Git over HTTP under `/{owner}/{repo}.git` (`info/refs`, `git-upload-pack`, `git-receive-pack`).
+- `/api`: the Mat platform contract (description, health, state, settings, actions, connections) for Mattiverse and other consumers.
+- Sign-in through MatIdentity (OpenID Connect) and mail through MatSMTP, both optional.

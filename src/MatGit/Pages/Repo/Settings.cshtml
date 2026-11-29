@@ -1,0 +1,64 @@
+@page "/{owner}/{repo}/settings"
+@model MatGit.Pages.Repo.SettingsModel
+@{
+    var r = Model.Repo;
+    ViewData["Title"] = $"{L["Repos.Tab.Settings"].Value} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (L["Repos.Tab.Settings"].Value, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+<partial name="Repo/_SettingsTabs" model="@((r, "general"))" />
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-8">
+        <form class="mat-form" method="post" novalidate>
+            <partial name="_FormSummary" model="ViewData.ModelState" />
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("repo")@L["Repos.Settings.General"]</h2></div>
+                <div class="mat-card__body mat-form">
+                    <mg-field name="Name" label="@L["Repos.Name"]" required value="@Model.Name" mono maxlength="100" autocomplete="off" hint="@L["Repos.Rename.Hint"]" msg-required="@L["Common.NameRequired"]" />
+                    <mg-field name="Description" kind="textarea" label="@L["Common.Description"]" value="@Model.Description" maxlength="1000" rows="2" optional />
+                    <mg-field name="Website" kind="url" label="@L["Repos.Website"]" value="@Model.Website" maxlength="300" optional placeholder="https://" inputmode="url" />
+                    @if (Model.Branches.Count > 0)
+                    {
+                        <mg-field name="DefaultBranch" kind="picker" label="@L["Repos.DefaultBranch"]" value="@Model.DefaultBranch" options="Model.Branches" picker="search" hint="@L["Repos.DefaultBranch.Hint"]" />
+                    }
+                    else
+                    {
+                        <mg-field name="DefaultBranch" label="@L["Repos.DefaultBranch"]" value="@Model.DefaultBranch" mono maxlength="255" hint="@L["Repos.DefaultBranch.Empty"]" />
+                    }
+                </div>
+            </div>
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("eye")@L["Repos.Settings.Access"]</h2></div>
+                <div class="mat-card__body mat-form">
+                    <mg-field name="IsPrivate" kind="radios" label="@L["Repos.Visibility"]" value="@(Model.IsPrivate ? "true" : "false")" options="Model.Visibilities" />
+                    <mg-field name="IsArchived" kind="switch" label="@L["Repos.Archive"]" value="@Model.IsArchived.ToString()" hint="@L["Repos.Archive.Hint"]" />
+                </div>
+            </div>
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("sliders")@L["Repos.Settings.Features"]</h2></div>
+                <div class="mat-card__body mat-form">
+                    <mg-field name="HasIssues" kind="switch" label="@L["Issues.Title"]" value="@Model.HasIssues.ToString()" hint="@L["Repos.Issues.Hint"]" />
+                    <mg-field name="HasPullRequests" kind="switch" label="@L["Pulls.Title"]" value="@Model.HasPullRequests.ToString()" hint="@L["Repos.Pulls.Hint"]" />
+                </div>
+            </div>
+            <mg-buttons save="@L["Common.Save"]" back="@r.Url" delete-handler="Delete" delete-label="@L["Repos.Delete"]" delete-confirm="@L["Repos.DeleteConfirm", r.FullName]" />
+        </form>
+    </div>
+    <div class="mat-col-12 mat-col-lg-4">
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("info")@L["Repos.Facts"]</h2></div>
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["Repos.Created"]</dt><dd>@Dates.Stamp(r.Created, Model.Zone)</dd>
+                    <dt>@L["Repos.LastPush"]</dt><dd>@(r.LastPush is { } p ? Dates.Stamp(p, Model.Zone) : L["Common.Never"].Value)</dd>
+                    <dt>@L["Repos.Size"]</dt><dd class="mat-mono">@Ui.Bytes(r.Size)</dd>
+                    <dt>@L["Repos.Id"]</dt><dd class="mat-mono">@r.Id</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+</div>

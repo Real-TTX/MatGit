@@ -1,0 +1,132 @@
+using MatGit.Data;
+using MatGit.Services.Git;
+using Microsoft.EntityFrameworkCore;
+
+namespace MatGit.Services;
+
+/// <summary>
+/// What follows a change of refs, whoever made it (a push, a commit in the browser, a merge, a deleted branch): the repository learns its state (empty or not, its
+/// default branch, its size, the time of its last push), the feed gets an entry per branch and tag, open pull requests whose head moved fetch it again and say so in
+/// their timeline, and an open pull request whose head is now part of its base counts as merged (somebody merged it on their machine and pushed).
+/// </summary>
+public static class PushEvents
+{
+    public static async Task AfterChangeAsync(GitContext c, Actor actor, long repoId, IReadOnlyList<RefChange> changes, CancellationToken ct, bool fromMerge = false)
+    {
+        if (changes.Count == 0)
+        {
+            return;
+        }
+
+        var repo = await c.Db.Repositories.Include(r => r.Owner).FirstOrDefaultAsync(r => r.Id == repoId, ct);
+        if (repo is null)
+        {
+            return;
+        }
+
+        var dir = c.PathOf(repo.Id);
+        var (branches, _) = await GitReader.RefNamesAsync(dir, ct);
+        repo.IsEmpty = branches.Count == 0;
+        if (!repo.IsEmpty && !branches.Contains(repo.DefaultBranch, StringComparer.Ordinal))
+        {
+            // the first push of a repository decides its default branch (main, master or the first one pushed)
+            var pushed = changes.Where(x => x.IsBranch && x.After is not null).Select(x => x.ShortName).ToList();
+            repo.DefaultBranch = new[] { "main", "master" }.FirstOrDefault(b => branches.Contains(b)) ?? pushed.FirstOrDefault() ?? branches[0];
+            await GitWriter.SetHeadAsync(dir, repo.DefaultBranch, ct);
+        }
+
+        repo.LastPushDate = DateTime.UtcNow;
+        repo.Size = GitReader.SizeOnDisk(dir);
+        await c.Db.SaveChangesAsync(ct);
+
+        var full = $"{repo.Owner!.Name}/{repo.Name}";
+        var url = $"/{repo.Owner.Name}/{repo.Name}";
+        if (!fromMerge)
+        {
+            foreach (var change in changes)
+            {
+                string detail;
+                if (change.Deleted)
+                {
+                    detail = change.IsTag ? "tag.deleted" : "branch.deleted";
+                }
+                else if (change.Created)
+                {
+                    detail = change.IsTag ? "tag.created" : "branch.created";
+                }
+                else
+                {
+                    var count = await GitReader.CountAsync(dir, $"{change.Before}..{change.After}", null, ct);
+                    detail = "commits:" + count;
+                }
+
+                await ActivityLog.AddAsync(c.Db, actor, "push", repo.Id, full, $"{change.ShortName}|{detail}",
+                    change.Deleted ? url : change.IsTag ? $"{url}/src/{GitNames.UrlPath(change.ShortName)}" : $"{url}/commits/{GitNames.UrlPath(change.ShortName)}", ct);
+            }
+        }
+
+        await UpdatePullsAsync(c, actor, repo, changes, ct);
+    }
+
+    private static async Task UpdatePullsAsync(GitContext c, Actor actor, Repository repo, IReadOnlyList<RefChange> changes, CancellationToken ct)
+    {
+        var moved = changes.Where(x => x.IsBranch && x.After is not null).ToDictionary(x => x.ShortName, x => x, StringComparer.Ordinal);
+        if (moved.Count == 0)
+        {
+            return;
+        }
+
+        var names = moved.Keys.ToList();
+
+        // pull requests whose head is a branch that moved: fetch the head into their base, say so in the timeline
+        var heads = await c.Db.PullRequests.Include(p => p.Issue).Where(p => p.HeadRepositoryId == repo.Id && names.Contains(p.HeadBranch) && !p.Issue!.IsClosed).ToListAsync(ct);
+        foreach (var pull in heads)
+        {
+            var change = moved[pull.HeadBranch];
+            var baseDir = c.PathOf(pull.Issue!.RepositoryId);
+            var fetched = await GitWriter.FetchAsync(baseDir, c.PathOf(repo.Id), pull.HeadBranch, $"refs/pull/{pull.Issue.Number}/head", ct);
+            if (!fetched.Ok)
+            {
+                continue;
+            }
+
+            var count = change.Before is null ? 0 : await GitReader.CountAsync(c.PathOf(repo.Id), $"{change.Before}..{change.After}", null, ct);
+            pull.HeadCommit = change.After;
+            c.Db.IssueComments.Add(new IssueComment { IssueId = pull.IssueId, AuthorId = actor.UserId, Kind = CommentKind.Pushed, Detail = $"{count}|{change.After}" });
+            pull.Issue.UpdateDate = DateTime.UtcNow;
+        }
+
+        await c.Db.SaveChangesAsync(ct);
+
+        // pull requests into a branch that moved: merged when their head is part of the base now
+        var bases = await c.Db.PullRequests.Include(p => p.Issue).Where(p => p.Issue!.RepositoryId == repo.Id && names.Contains(p.BaseBranch) && !p.Issue.IsClosed && !p.IsMerged)
+            .ToListAsync(ct);
+        var dir = c.PathOf(repo.Id);
+        var merged = false;
+        foreach (var pull in bases)
+        {
+            var head = await GitReader.ResolveAsync(dir, $"refs/pull/{pull.Issue!.Number}/head", ct);
+            var after = moved[pull.BaseBranch].After!;
+            if (head is null || head == after && moved[pull.BaseBranch].Before is null || !await GitReader.IsAncestorAsync(dir, head, after, ct))
+            {
+                continue;
+            }
+
+            pull.IsMerged = true;
+            pull.MergedDate = DateTime.UtcNow;
+            pull.MergedById = actor.UserId;
+            pull.MergeCommit = after;
+            pull.MergeBase = moved[pull.BaseBranch].Before is { } before ? await GitReader.MergeBaseAsync(dir, before, head, ct) : null;
+            pull.Issue.IsClosed = true;
+            pull.Issue.ClosedDate = DateTime.UtcNow;
+            c.Db.IssueComments.Add(new IssueComment { IssueId = pull.IssueId, AuthorId = actor.UserId, Kind = CommentKind.Merged, Detail = after });
+            merged = true;
+        }
+
+        await c.Db.SaveChangesAsync(ct);
+        if (merged)
+        {
+            await IssueCounters.RefreshAsync(c.Db, repo.Id, ct);
+        }
+    }
+}
