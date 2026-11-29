@@ -118,9 +118,12 @@ Kestrel listens, with host keys made once in `/data/ssh` and an `sshd_config` wr
 `PermitTTY no`, `AcceptEnv GIT_PROTOCOL`), and restarts it when it ends. The image names the app's user a second time as `git` (same uid, no password), so
 `git@host` signs in as the user sshd runs as. sshd knows no key: `AuthorizedKeysCommand` runs `dotnet MatGit.dll --ssh keys <dir> %t %k` (`SshHelper`, before the
 web host is built), which asks `/internal/ssh/keys` and prints `restrict,command="… --ssh serve <dir> <key id>" <key>`. The forced command asks
-`/internal/ssh/serve` (the key's person, `Repositories.FindAsync`, `RepoView.CanWrite` for `git-receive-pack`, a key that only reads never pushes; the refs before
-a push are kept under a ticket), then runs git itself with the channel as its input and output (no pack passes through the app), and after a push calls
-`/internal/ssh/done` (`PushEvents.AfterChangeAsync`, like git over HTTP). The helper's call has no address of a browser, so the links of its webhooks and mails take
+`/internal/ssh/serve` (the key's person, `Repositories.FindAsync`, `RepoView.CanWrite` for `git-receive-pack`, a key that only reads never pushes; a push gets a
+ticket), then runs git itself with the channel as its input and output (no pack passes through the app), and after a push calls `/internal/ssh/done`
+(`PushEvents.AfterChangeAsync`, like git over HTTP). What a push changed comes from git itself: the helper's receive-pack runs with
+`core.hooksPath=/data/ssh/hooks`, whose `post-receive` (`SshServer.PostReceive`, written at every start) writes `<old> <new> <ref>` into a file of this push, sent with
+`/done` (`PushEvents.FromPostReceive`), so a change by somebody else while the session is open (a pre-push hook takes minutes) is never reported twice; only when
+the hook did not run are the refs of `/serve` and of now compared. The helper's call has no address of a browser, so the links of its webhooks and mails take
 `Instance.BackgroundBaseUrlAsync`: the public address, else `SystemSetting.SeenUrl` (the address an administrator last opened a page at, `RememberUrlAsync`;
 never from anybody else, whose `Host` could be forged), else the loopback one. `/internal/ssh/*` answers only on a loopback local address with the secret of this
 start (`/data/ssh/helper.json`, 0600, new at every start); else 404. The price: a helper process per check (~0.2 s; sshd asks twice per key) and the SSH test

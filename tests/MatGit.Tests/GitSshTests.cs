@@ -171,6 +171,26 @@ public sealed class GitSshTests : IAsyncLifetime
             Assert.Equal($"ssh://{Environment.UserName}@127.0.0.1:{_port}/ada/engine.git", repository.GetProperty("ssh_url").GetString());
         }
 
+        // while a push is open (here: the client's pre-push hook) somebody else creates a branch; the push reports only what it updated itself
+        if (!OperatingSystem.IsWindows())
+        {
+            var prePush = Path.Combine(local, ".git", "hooks", "pre-push");
+            await File.WriteAllTextAsync(prePush, $"#!/bin/sh\nexec git --git-dir='{c.PathOf(repo!.Id)}' update-ref refs/heads/sneaky \"$(git rev-parse HEAD~1)\"\n");
+            File.SetUnixFileMode(prePush, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            await File.WriteAllTextAsync(Path.Combine(local, "NOTES.md"), "Notes\n");
+            Assert.Equal(0, (await GitAsync(local, "ada", "add", ".")).Code);
+            Assert.Equal(0, (await GitAsync(local, "ada", "-c", "user.name=Ada", "-c", "user.email=ada@example.com", "commit", "-m", "Second")).Code);
+            var second = await GitAsync(local, "ada", "push", url, "main");
+            Assert.True(second.Code == 0, second.Error);
+            File.Delete(prePush);
+
+            Assert.Contains("refs/heads/sneaky", (await GitReader.RefSnapshotAsync(c.PathOf(repo.Id), CancellationToken.None)).Keys);
+            var pushes = await db.WebhookDeliveries.AsNoTracking().Where(d => d.WebhookId == hook && d.Event == "push").OrderBy(d => d.Id).ToListAsync();
+            Assert.Equal(2, pushes.Count);
+            using var payload = JsonDocument.Parse(pushes[1].RequestBody);
+            Assert.Equal("refs/heads/main", payload.RootElement.GetProperty("ref").GetString());
+        }
+
         // the key that only reads clones (protocol version 2) and cannot push
         var clone = await GitAsync(_work, "ada-ci", "-c", "protocol.version=2", "clone", url, "copy");
         Assert.True(clone.Code == 0, clone.Error);

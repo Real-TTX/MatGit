@@ -16,6 +16,39 @@ public static class PushEvents
     public static List<RefChange> Between(IReadOnlyDictionary<string, string> before, IReadOnlyDictionary<string, string> after)
         => [.. before.Keys.Union(after.Keys).Select(r => new RefChange(r, before.GetValueOrDefault(r), after.GetValueOrDefault(r))).Where(x => x.Before != x.After)];
 
+    /// <summary>
+    /// What a push changed as git's <c>post-receive</c> says it (<c>&lt;old&gt; &lt;new&gt; &lt;ref&gt;</c> per line, the zero id for a ref created or deleted): exactly the
+    /// refs of this push, whatever else changed meanwhile. Branches and tags only, as <see cref="GitReader.RefSnapshotAsync"/> sees them; a line not like that is left out.
+    /// </summary>
+    public static List<RefChange> FromPostReceive(string lines)
+    {
+        var changes = new List<RefChange>();
+        foreach (var line in lines.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = line.Split(' ');
+            if (parts.Length != 3 || !IsObjectId(parts[0]) || !IsObjectId(parts[1]) || !IsBranchOrTag(parts[2]) || changes.Any(x => x.Ref == parts[2]))
+            {
+                continue;
+            }
+
+            var change = new RefChange(parts[2], IsZero(parts[0]) ? null : parts[0], IsZero(parts[1]) ? null : parts[1]);
+            if (change.Before != change.After)
+            {
+                changes.Add(change);
+            }
+        }
+
+        return changes;
+    }
+
+    private static bool IsObjectId(string id) => id.Length is 40 or 64 && id.All(char.IsAsciiHexDigitLower);
+
+    private static bool IsZero(string id) => id.All(x => x == '0');
+
+    private static bool IsBranchOrTag(string name)
+        => (name.StartsWith("refs/heads/", StringComparison.Ordinal) && GitNames.IsRefName(name["refs/heads/".Length..]))
+            || (name.StartsWith("refs/tags/", StringComparison.Ordinal) && GitNames.IsRefName(name["refs/tags/".Length..]));
+
     public static async Task AfterChangeAsync(GitContext c, Actor actor, long repoId, IReadOnlyList<RefChange> changes, CancellationToken ct, bool fromMerge = false)
     {
         if (changes.Count == 0)

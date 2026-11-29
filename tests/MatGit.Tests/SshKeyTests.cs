@@ -183,6 +183,34 @@ public sealed class SshKeyTests
     }
 
     [Fact]
+    public void What_a_push_over_ssh_updated_as_post_receive_says_it()
+    {
+        const string zero = "0000000000000000000000000000000000000000";
+        const string a = "1111111111111111111111111111111111111111";
+        const string b = "2222222222222222222222222222222222222222";
+        var sha256 = new string('3', 64);
+        var lines = string.Join('\n',
+            $"{zero} {a} refs/heads/feature",       // created
+            $"{a} {b} refs/heads/main",             // moved
+            $"{b} {zero} refs/tags/v1",             // deleted
+            $"{zero} {sha256} refs/heads/sha256",   // a repository of SHA-256
+            $"{a} {b} refs/heads/main",             // twice: once
+            $"{a} {a} refs/heads/same",             // not moved
+            $"{zero} {a} refs/pull/1/head",         // not a branch or a tag
+            $"{zero} {a} refs/heads/bad..name",     // not a name of git
+            $"{zero} {a.ToUpperInvariant()}A refs/heads/upper",
+            "garbage",
+            string.Empty);
+
+        var changes = PushEvents.FromPostReceive(lines + "\r\n");
+        Assert.Equal(
+            [new RefChange("refs/heads/feature", null, a), new RefChange("refs/heads/main", a, b), new RefChange("refs/tags/v1", b, null), new RefChange("refs/heads/sha256", null, sha256)],
+            changes);
+        Assert.Empty(PushEvents.FromPostReceive(string.Empty));
+        Assert.Contains("exec cat > \"$MATGIT_PUSHED\"", SshServer.PostReceive, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_ssh_address_of_the_context_for_the_api_and_the_payloads()
     {
         var running = new GitContext(null!, null!, BaseUrl: "https://git.example.com", Ssh: new SshAddress("git", 7022));

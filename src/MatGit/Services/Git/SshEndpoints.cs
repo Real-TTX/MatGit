@@ -13,8 +13,11 @@ public sealed record SshKeyQuery(string? Type, string? Key);
 /// <summary>A key that signed in and what its client asked for (<c>SSH_ORIGINAL_COMMAND</c>, empty for a shell).</summary>
 public sealed record SshServeQuery(long Key, string? Command);
 
-/// <summary>The end of a push: the ticket of <see cref="SshServeAnswer"/>.</summary>
-public sealed record SshDoneQuery(string? Ticket);
+/// <summary>
+/// The end of a push: the ticket of <see cref="SshServeAnswer"/> and what git's post-receive wrote (<see cref="SshServer.PostReceive"/>); null or empty when it did
+/// not run, then the refs are compared.
+/// </summary>
+public sealed record SshDoneQuery(string? Ticket, string? Updates = null);
 
 /// <summary>What the helper runs: git's <paramref name="Service"/> in <paramref name="Dir"/>, or nothing and <paramref name="Message"/> for the client.</summary>
 public sealed record SshServeAnswer(bool Ok, string? Message, string? Service = null, string? Dir = null, string? Git = null, string? Config = null, string? Ticket = null);
@@ -92,7 +95,7 @@ public static class SshEndpoints
         string? ticket = null;
         if (command.IsPush)
         {
-            // what the push changes is read from the refs afterwards (/done), like a push over HTTP
+            // what the push changed comes from git's post-receive (/done); the refs of now are the fallback when the hook did not run
             ticket = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
             cache.Set(TicketKey(ticket), new PushTicket(found.Id, found.FullName, actor, await GitReader.RefSnapshotAsync(dir, ct)), TimeSpan.FromHours(12));
         }
@@ -118,7 +121,9 @@ public static class SshEndpoints
         var c = await ContextAsync(http, db);
         try
         {
-            var changes = PushEvents.Between(ticket.Before, await GitReader.RefSnapshotAsync(c.PathOf(ticket.RepoId), CancellationToken.None));
+            var changes = query.Updates is { Length: > 0 } updates
+                ? PushEvents.FromPostReceive(updates)
+                : PushEvents.Between(ticket.Before, await GitReader.RefSnapshotAsync(c.PathOf(ticket.RepoId), CancellationToken.None));
             await PushEvents.AfterChangeAsync(c, ticket.Actor, ticket.RepoId, changes, CancellationToken.None);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

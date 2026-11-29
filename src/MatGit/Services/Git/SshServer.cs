@@ -53,6 +53,19 @@ public sealed partial class SshServer(string sshDir, SshOptions options, IServer
 {
     public const string HelperFile = "helper.json";
 
+    /// <summary>The folder of the hooks of a push over SSH, in the folder of SSH: the helper's receive-pack takes it as <c>core.hooksPath</c>.</summary>
+    public const string HooksFolder = "hooks";
+
+    /// <summary>The variable that names the file <see cref="PostReceive"/> writes to (a file of one push, made by the helper).</summary>
+    public const string PushedVariable = "MATGIT_PUSHED";
+
+    /// <summary>
+    /// git's <c>post-receive</c> for a push over SSH: the refs this push updated, <c>&lt;old&gt; &lt;new&gt; &lt;ref&gt;</c> per line as git gives them, into the file of
+    /// <see cref="PushedVariable"/>; nothing else. git runs it only when it updated a ref.
+    /// </summary>
+    public const string PostReceive = "#!/bin/sh\n# MatGit (git over SSH): the refs this push updated, for the helper\n"
+        + "if [ -n \"$" + PushedVariable + "\" ]; then exec cat > \"$" + PushedVariable + "\"; fi\nexec cat > /dev/null\n";
+
     private static readonly (string Type, int? Bits)[] HostKeyTypes = [("ed25519", null), ("ecdsa", 256), ("rsa", 3072)];
 
     private readonly string _secret = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
@@ -218,6 +231,7 @@ public sealed partial class SshServer(string sshDir, SshOptions options, IServer
             System.IO.Directory.CreateDirectory(sshDir, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
             await EnsureHostKeysAsync(stoppingToken);
             Publish(url);
+            WriteHooks();
             await File.WriteAllTextAsync(ConfigPath, Config(sshDir, Port, User, Helper), stoppingToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -316,6 +330,19 @@ public sealed partial class SshServer(string sshDir, SshOptions options, IServer
         File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         File.Move(temp, path, overwrite: true);
         _published = true;
+    }
+
+    /// <summary>The hook of a push over SSH (<see cref="PostReceive"/>), written at every start: only the app's user reads and runs it.</summary>
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    private void WriteHooks()
+    {
+        var folder = Path.Combine(sshDir, HooksFolder);
+        System.IO.Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var path = Path.Combine(folder, "post-receive");
+        var temp = path + ".new";
+        File.WriteAllText(temp, PostReceive);
+        File.SetUnixFileMode(temp, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        File.Move(temp, path, overwrite: true);
     }
 
     private async Task RunDaemonAsync(CancellationToken stoppingToken)

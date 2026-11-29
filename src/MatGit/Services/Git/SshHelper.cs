@@ -13,6 +13,9 @@ namespace MatGit.Services.Git;
 /// </summary>
 public static class SshHelper
 {
+    /// <summary>The most the helper reads of what post-receive wrote (some ten thousand refs); more: /done compares the refs instead.</summary>
+    private const long MaxUpdates = 1 << 20;
+
     public static async Task<int> RunAsync(string[] args)
     {
         try
@@ -62,7 +65,17 @@ public static class SshHelper
         // the client through sshd (AcceptEnv), for protocol version 2
         GitCli.Executable = answer.Git ?? "git";
         GitCli.GlobalConfig = answer.Config;
-        var info = GitCli.StartInfo(dir, [service[4..], dir]);
+
+        // a push: git's post-receive (the hooks of the folder of SSH, none of the repository) writes the refs it updated into a file of this push, so /done
+        // reports exactly them and not what somebody else changed while this session was open
+        var hooks = Path.Combine(folder, SshServer.HooksFolder);
+        var pushed = answer.Ticket is not null && File.Exists(Path.Combine(hooks, "post-receive")) ? Path.GetTempFileName() : null;
+        var info = GitCli.StartInfo(dir, pushed is null ? [service[4..], dir] : ["-c", "core.hooksPath=" + hooks, service[4..], dir]);
+        if (pushed is not null)
+        {
+            info.Environment[SshServer.PushedVariable] = pushed;
+        }
+
         info.RedirectStandardInput = false;
         info.RedirectStandardOutput = false;
         info.RedirectStandardError = false;
@@ -75,11 +88,24 @@ public static class SshHelper
             code = git.ExitCode;
         }
 
+        string? updates = null;
+        if (pushed is not null)
+        {
+            try
+            {
+                updates = new FileInfo(pushed).Length <= MaxUpdates ? await File.ReadAllTextAsync(pushed) : null;
+            }
+            finally
+            {
+                File.Delete(pushed);
+            }
+        }
+
         if (answer.Ticket is { } ticket)
         {
             try
             {
-                using var done = await http.PostAsJsonAsync("/internal/ssh/done", new SshDoneQuery(ticket));
+                using var done = await http.PostAsJsonAsync("/internal/ssh/done", new SshDoneQuery(ticket, updates));
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
             {
