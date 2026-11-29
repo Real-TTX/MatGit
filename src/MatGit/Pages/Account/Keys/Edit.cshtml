@@ -1,0 +1,44 @@
+@page "/Account/Keys/Edit"
+@model MatGit.Pages.Account.Keys.EditModel
+@{
+    var existing = Model.Existing;
+    ViewData["Title"] = existing?.Name ?? L["Keys.New"].Value;
+    ViewData["Width"] = "narrow";
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["Settings.Title"].Value, "/Account"), (L["Keys.Title"].Value, "/Account/Keys"), (existing?.Name ?? L["Common.New"].Value, null) };
+}
+
+<form class="mat-form" method="post" novalidate>
+    <partial name="_FormSummary" model="ViewData.ModelState" />
+    <div class="mat-card">
+        <div class="mat-card__body mat-form">
+            @if (existing is null)
+            {
+                <mg-field name="Key" kind="textarea" label="@L["Keys.Key"]" required value="@Model.Key" rows="5" mono placeholder="@L["Keys.Key.Placeholder"]" autocomplete="off" msg-required="@L["Keys.Problem.Empty"]" hint="@L["Keys.Key.Hint"]" />
+                <mg-field name="Name" label="@L["Common.Name"]" optional value="@Model.Name" maxlength="120" placeholder="@L["Keys.Name.Placeholder"]" autocomplete="off" hint="@L["Keys.Name.Hint"]" />
+            }
+            else
+            {
+                <mg-field name="Name" label="@L["Common.Name"]" required value="@Model.Name" maxlength="120" autocomplete="off" msg-required="@L["Common.NameRequired"]" />
+            }
+            <mg-field name="Scope" kind="radios" label="@L["Tokens.Scope"]" value="@Model.Scope" options="Model.Scopes" />
+        </div>
+    </div>
+    @if (existing is not null)
+    {
+        <div class="mat-card">
+            <div class="mat-card__body">
+                <dl class="mat-kv">
+                    <dt>@L["Keys.Type"]</dt><dd class="mat-mono">@existing.Kind @existing.Bits</dd>
+                    <dt>@L["Keys.Fingerprint"]</dt><dd class="mg-digest">@existing.Fingerprint</dd>
+                    <dt>@L["Keys.Added"]</dt><dd class="mat-mono">@Dates.Stamp(existing.Created, Model.Zone)</dd>
+                    <dt>@L["Tokens.LastUsed"]</dt><dd class="mat-mono">@(existing.LastUsed is null ? L["Common.Never"].Value : Dates.Stamp(existing.LastUsed, Model.Zone))</dd>
+                </dl>
+            </div>
+        </div>
+        <mg-buttons save="@L["Common.Save"]" back="/Account/Keys" delete-handler="Delete" delete-label="@L["Keys.Delete"]" delete-confirm="@L["Keys.DeleteConfirm", existing.Name]" />
+    }
+    else
+    {
+        <mg-buttons save="@L["Keys.Add"]" save-icon="plus" back="/Account/Keys" />
+    }
+</form>

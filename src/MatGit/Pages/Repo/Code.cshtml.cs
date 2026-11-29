@@ -11,7 +11,7 @@ namespace MatGit.Pages.Repo;
 /// commits and its README; a file shows its lines (numbered, highlighted), Markdown rendered, a picture, or offers a download. An empty repository shows how to push
 /// the first commit. Star and unstar are handled here (signed-in readers).
 /// </summary>
-public sealed class CodeModel(IMemoryCache cache) : RepoPageModel
+public sealed class CodeModel(IMemoryCache cache, SshServer ssh) : RepoPageModel
 {
     [FromRoute(Name = "path")] public string? Address { get; set; }
 
@@ -30,10 +30,33 @@ public sealed class CodeModel(IMemoryCache cache) : RepoPageModel
 
     public string CloneUrl => $"{BaseUrl.TrimEnd('/')}{Repo.Url}.git";
 
+    /// <summary>The clone address over SSH (<c>ssh://git@host:7022/owner/repo.git</c>), or null while git over SSH does not run.</summary>
+    public string? SshCloneUrl { get; private set; }
+
+    /// <summary>The clone addresses to copy: HTTPS, and SSH when it runs.</summary>
+    public List<(string Label, string Command)> CloneCommands
+    {
+        get
+        {
+            var list = new List<(string, string)> { (Localization.Text.T("Code.CloneHttps"), CloneUrl) };
+            if (SshCloneUrl is not null)
+            {
+                list.Add((Localization.Text.T("Code.CloneSsh"), SshCloneUrl));
+            }
+
+            return list;
+        }
+    }
+
     public async Task<IActionResult> OnGetAsync()
     {
         var ct = HttpContext.RequestAborted;
         Starred = await Repositories.IsStarredAsync(Git, Actor, Repo.Id, ct);
+        if (ssh.IsRunning)
+        {
+            SshCloneUrl = SshServer.CloneUrl(BaseUrl, ssh.User, await ssh.PublicPortAsync(Git.Db, ct), Repo.FullName);
+        }
+
         if (Repo.IsEmpty)
         {
             return Page();

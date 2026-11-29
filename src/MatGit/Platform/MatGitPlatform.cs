@@ -64,7 +64,7 @@ public sealed class MatGitPlatform(IServiceScopeFactory scopes, MatPlatformSetti
             MatSection.Actions("openApp", "openExplore", "openUsers", "openConnections", "openActivity", "openSystem", "cleanUp"));
         o.Page("settings", T("Einstellungen", "Settings"), "settings",
             MatSection.Form(T("Allgemein", "General"), "registrationOpen", "requireSignIn", "usersCreateOrganizations", "publicUrl"),
-            MatSection.Form(T("Repositories", "Repositories"), "defaultBranch", "importFromLocalNetwork"));
+            MatSection.Form(T("Repositories", "Repositories"), "defaultBranch", "importFromLocalNetwork", "sshPort"));
 
         o.Tile("users", T("Aktive Benutzer", "Active users"), icon: "users");
         o.Tile("organizations", T("Organisationen", "Organizations"), icon: "users");
@@ -102,6 +102,13 @@ public sealed class MatGitPlatform(IServiceScopeFactory scopes, MatPlatformSetti
         {
             Hint = T("An: ein Import darf auch Adressen im lokalen Netz lesen.", "On: an import may also read addresses in the local network."),
         });
+        o.Field(new MatField("sshPort", T("SSH-Port in Clone-Adressen", "SSH port in clone addresses"), "number")
+        {
+            Min = 1,
+            Max = 65535,
+            Hint = T("Nur wenn SSH von außen unter einem anderen Port erreichbar ist als 7022 (etwa 22); leer: 7022.",
+                "Only when people reach SSH at another port than 7022 (such as 22); empty: 7022."),
+        });
 
         o.LinkAction("openApp", T("Öffnen", "Open"), "external", "/Overview");
         o.LinkAction("openExplore", T("Entdecken", "Explore"), "compass", "/Explore");
@@ -137,6 +144,17 @@ public sealed class MatGitPlatform(IServiceScopeFactory scopes, MatPlatformSetti
         if (free is >= 0 and < 1024L * 1024 * 1024)
         {
             checks.Add(new MatHealthCheck("space", "degraded", call.T($"Nur noch {Ui.Bytes(free)} frei.", $"Only {Ui.Bytes(free)} left.")));
+        }
+
+        // git over SSH: only when it is meant to run (off without sshd); HTTP still works, so it is degraded at most
+        var ssh = scope.ServiceProvider.GetRequiredService<SshServer>();
+        if (ssh.State == SshState.Failed)
+        {
+            checks.Add(new MatHealthCheck("ssh", "degraded", call.T("Git über SSH startet nicht (siehe das Log).", "Git over SSH does not start (see the log).")));
+        }
+        else if (ssh.State == SshState.Running)
+        {
+            checks.Add(new MatHealthCheck("ssh", "ok"));
         }
 
         var snapshot = await Instance.SnapshotAsync(db, ct);
@@ -184,6 +202,7 @@ public sealed class MatGitPlatform(IServiceScopeFactory scopes, MatPlatformSetti
             ["publicUrl"] = st.PublicUrl ?? string.Empty,
             ["defaultBranch"] = st.DefaultBranch,
             ["importFromLocalNetwork"] = st.ImportFromLocalNetwork,
+            ["sshPort"] = st.SshPort,
         };
     }
 
@@ -220,6 +239,12 @@ public sealed class MatGitPlatform(IServiceScopeFactory scopes, MatPlatformSetti
                     break;
                 case "defaultBranch" when value.ValueKind is JsonValueKind.String:
                     change = change with { DefaultBranch = value.GetString()! };
+                    break;
+                case "sshPort" when value.ValueKind is JsonValueKind.Number && value.TryGetInt32(out var port) && port is >= 1 and <= 65535:
+                    change = change with { SshPort = port };
+                    break;
+                case "sshPort" when value.ValueKind is JsonValueKind.Null:
+                    change = change with { SshPort = 0 };
                     break;
                 default:
                     errors[key] = call.T("Dieser Wert passt nicht.", "This value does not fit.");

@@ -59,6 +59,6 @@ public sealed partial class MarkupTests
             }
         }
 
-        Assert.Empty(used.Where(n => !known.Contains(n)));
+        Assert.DoesNotContain(used, n => !known.Contains(n));
     }
 }

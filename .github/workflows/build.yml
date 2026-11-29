@@ -69,6 +69,10 @@ jobs:
           -p:BuildNumber=${{ steps.ver.outputs.build }}
           -p:BuildDate=${{ steps.ver.outputs.date }}
 
+      # git over SSH is tested end to end against OpenSSH's server (GitSshTests), the one the image runs
+      - name: Install OpenSSH server
+        run: '[ -x /usr/sbin/sshd ] || (sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends openssh-server)'
+
       - name: Test
         run: dotnet test MatGit.slnx -c Release --no-build --verbosity normal --logger GitHubActions
 

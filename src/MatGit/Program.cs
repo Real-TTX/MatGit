@@ -21,6 +21,12 @@ if (args.Contains("--healthcheck"))
     return await HealthCheck.RunAsync();
 }
 
+// sshd runs the app as its helper (a key, or git for a key): answered before the web host is built
+if (args is ["--ssh", ..])
+{
+    return await SshHelper.RunAsync(args[1..]);
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // ---- the database (PostgreSQL): the connection string of appsettings.json fits the compose files, no variable is needed ----
@@ -62,6 +68,12 @@ builder.Services.AddScoped<CurrentUser>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<MenuService>();
 builder.Services.AddHostedService<MaintenanceService>();
+
+// Git over SSH: OpenSSH's sshd as a child process on port 7022 (in the image), its keys and settings in /data/ssh, the keys of the people asked from the app.
+var ssh = builder.Configuration.GetSection("Ssh").Get<SshOptions>() ?? new SshOptions();
+builder.Services.AddSingleton(sp => new SshServer(Path.Combine(dataDir, "ssh"), ssh, sp.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>(),
+    sp.GetRequiredService<IHostApplicationLifetime>(), sp.GetRequiredService<ILogger<SshServer>>()));
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SshServer>());
 
 // The mail through MatSMTP (only when the environment names it).
 builder.Services.AddSingleton<MailService>();
@@ -226,6 +238,7 @@ app.MapPost("/language", async (HttpContext http, CurrentUser me, AppDbContext d
 app.MapGet("/health", async (AppDbContext db) => await db.Database.CanConnectAsync() ? Results.Ok("ok") : Results.StatusCode(503)).AllowAnonymous();
 
 app.MapGit();
+app.MapSsh();
 app.MapMatPlatform();
 app.MapRazorPages();
 

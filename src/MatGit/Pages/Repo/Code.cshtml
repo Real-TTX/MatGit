@@ -28,7 +28,7 @@
                 <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("rocket")@L["Code.Empty.Title"]</h2></div>
                 <div class="mat-card__body mg-stack">
                     <p>@L["Code.Empty.Text"]</p>
-                    <partial name="_Commands" model="@(new List<(string, string)> { (L["Code.CloneHttps"].Value, Model.CloneUrl) })" />
+                    <partial name="_Commands" model="Model.CloneCommands" />
                     <h3 class="mg-h3">@L["Code.Empty.New"]</h3>
                     <pre class="mg-pre">git init -b @r.DefaultBranch
 git add .
@@ -40,6 +40,10 @@ git push -u origin @r.DefaultBranch</pre>
 git push -u origin --all
 git push origin --tags</pre>
                     <p class="mg-muted">@L["Code.Empty.Token"] <a href="/Account/Tokens">@L["Tokens.Title"]</a></p>
+                    @if (Model.SshCloneUrl is not null)
+                    {
+                        <p class="mg-muted">@L["Code.Empty.Ssh"] <a href="/Account/Keys">@L["Keys.Title"]</a></p>
+                    }
                 </div>
             </div>
             @if (r.CanWrite)

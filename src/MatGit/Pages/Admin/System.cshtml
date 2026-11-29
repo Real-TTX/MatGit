@@ -24,6 +24,7 @@
                     <div class="mat-card__body mat-form">
                         <mg-field name="DefaultBranch" label="@L["System.DefaultBranch"]" value="@Model.DefaultBranch" mono maxlength="100" hint="@L["System.DefaultBranch.Hint"]" />
                         <mg-field name="ImportFromLocalNetwork" kind="switch" label="@L["System.ImportLocal"]" value="@Model.ImportFromLocalNetwork.ToString()" hint="@L["System.ImportLocal.Hint"]" />
+                        <mg-field name="SshPort" kind="number" label="@L["System.SshPort"]" value="@Model.SshPort" min="1" max="65535" mono optional inputmode="numeric" placeholder="@Model.Ssh.Port.ToString()" hint="@L["System.SshPort.Hint", Model.Ssh.Port]" />
                     </div>
                 </div>
             }
@@ -55,6 +56,7 @@
                 <dl class="mat-kv">
                     <dt>@L["System.Version"]</dt><dd class="mat-mono">@AppInfo.Version</dd>
                     <dt>Git</dt><dd class="mat-mono">@(Model.GitVersion ?? L["System.GitMissing"].Value)</dd>
+                    <dt>@L["System.Ssh"]</dt><dd>@(Model.Ssh.State switch { SshState.Running => L["System.Ssh.Running", Model.Ssh.Port].Value, SshState.Starting => L["System.Ssh.Starting"].Value, SshState.Failed => L["System.Ssh.Failed"].Value, _ => L["System.Ssh.Off"].Value })</dd>
                     <dt>@L["System.Database"]</dt><dd class="mat-mono mg-path">@Model.Database</dd>
                     <dt>@L["System.Store"]</dt><dd class="mat-mono mg-path">@Model.StorePath</dd>
                     <dt>@L["System.Free"]</dt><dd class="mat-mono">@(Model.FreeBytes >= 0 ? Ui.Bytes(Model.FreeBytes) : "–")</dd>

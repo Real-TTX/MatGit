@@ -14,7 +14,7 @@
         {
             <p><a class="mg-name" href="@r.Website" rel="nofollow noopener">@Ui.Icon("globe")<span class="mg-clip">@r.Website</span></a></p>
         }
-        <partial name="_Commands" model="@(new List<(string, string)> { (L["Code.CloneHttps"].Value, Model.CloneUrl) })" />
+        <partial name="_Commands" model="Model.CloneCommands" />
         <dl class="mat-kv mg-kv-tight">
             <dt>@Ui.Icon("star")@L["Repos.Stars"]</dt><dd class="mat-mono">@r.Stars</dd>
             <dt>@Ui.Icon("fork")@L["Repos.Forks"]</dt><dd class="mat-mono">@r.Forks</dd>

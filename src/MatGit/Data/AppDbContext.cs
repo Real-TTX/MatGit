@@ -37,6 +37,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, Current
 
     public DbSet<AccessToken> AccessTokens => Set<AccessToken>();
 
+    public DbSet<SshKey> SshKeys => Set<SshKey>();
+
     public DbSet<Activity> Activities => Set<Activity>();
 
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
@@ -193,6 +195,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, Current
             e.Property(x => x.Name).HasMaxLength(120);
             e.Property(x => x.SecretHash).HasMaxLength(64);
             e.Property(x => x.SecretPrefix).HasMaxLength(16);
+        });
+
+        b.Entity<SshKey>(e =>
+        {
+            e.ToTable("SshKey");
+            e.HasIndex(x => x.Fingerprint).IsUnique();
+            e.HasIndex(x => x.UserId);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.KeyType).HasMaxLength(64);
+            e.Property(x => x.PublicKey).HasMaxLength(8192);
+            e.Property(x => x.Fingerprint).HasMaxLength(64);
         });
 
         b.Entity<Activity>(e =>
