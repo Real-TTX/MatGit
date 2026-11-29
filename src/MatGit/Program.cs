@@ -252,7 +252,7 @@ app.MapRazorPages();
 app.Run();
 return 0;
 
-/// <summary>The build: <c>0.1.42-20261129</c> (release), <c>nightly-42-20261129</c> (development) or <c>local-20261129</c>.</summary>
+/// <summary>The build: <c>0.2.42-20261129</c> (release), <c>nightly-42-20261129</c> (development) or <c>local-20261129</c>.</summary>
 public static class AppInfo
 {
     public static string Version { get; } =

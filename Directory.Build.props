@@ -12,12 +12,12 @@
   </PropertyGroup>
 
   <!-- Versioning (single source of truth: Major/Minor below). CI overrides Channel / BuildNumber / BuildDate:
-         release : <major>.<minor>.<build>-<date>   e.g. 0.1.42-20261031   (branch main)
+         release : <major>.<minor>.<build>-<date>   e.g. 0.2.42-20261031  (branch main)
          nightly : nightly-<build>-<date>                                  (branch dev)
          local   : local-<date>                                            (everything else, the local stack) -->
   <PropertyGroup>
     <MatGitMajor>0</MatGitMajor>
-    <MatGitMinor>1</MatGitMinor>
+    <MatGitMinor>2</MatGitMinor>
 
     <BuildNumber Condition="'$(BuildNumber)' == ''">0</BuildNumber>
     <Channel Condition="'$(Channel)' == ''">local</Channel>
