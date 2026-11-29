@@ -278,6 +278,10 @@ public static class CodeBrowser
         return ([.. branches.OrderBy(b => b == repo.DefaultBranch ? 0 : 1).ThenBy(b => b, StringComparer.OrdinalIgnoreCase)], [.. tags.OrderByDescending(t => t, StringComparer.OrdinalIgnoreCase)]);
     }
 
+    /// <summary>The commit a branch points to, with its whole message; null when there is no such branch.</summary>
+    public static async Task<GitCommit?> BranchCommitAsync(GitContext c, RepoView repo, string branch, CancellationToken ct)
+        => repo.IsEmpty || !GitNames.IsRefName(branch) ? null : await GitReader.CommitAsync(c.PathOf(repo.Id), "refs/heads/" + branch, ct);
+
     public static Task<IReadOnlyList<GitTag>> TagsAsync(GitContext c, RepoView repo, CancellationToken ct)
         => repo.IsEmpty ? Task.FromResult<IReadOnlyList<GitTag>>([]) : GitReader.TagsAsync(c.PathOf(repo.Id), ct);
 

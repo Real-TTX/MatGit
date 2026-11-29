@@ -1,0 +1,67 @@
+@page "/Account/Keys"
+@model MatGit.Pages.Account.Keys.IndexModel
+@{
+    ViewData["Title"] = L["Keys.Title"].Value;
+    ViewData["PageSub"] = L["Keys.Sub"].Value;
+    ViewData["Crumbs"] = new List<(string, string?)> { (L["Settings.Title"].Value, "/Account"), (L["Keys.Title"].Value, null) };
+}
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+    @if (Model.Items.Count == 0)
+    {
+        var first = Model.Toolbar.Total == 0;
+        <partial name="_Empty" model="@(new EmptyStateModel("terminal", L[first ? "Keys.Empty" : "Lists.NoMatch"].Value, L[first ? "Keys.EmptyText" : "Lists.ChangeTools"].Value, first, "/Account/Keys/Edit", L["Keys.New"].Value, Model.Toolbar.UrlReset()))" />
+    }
+    else
+    {
+        <mg-table caption="@L["Keys.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["Common.Name"]</th>
+                    <th scope="col" class="mat-hide-sm">@L["Keys.Type"]</th>
+                    <th scope="col">@L["Tokens.Scope"]</th>
+                    <th scope="col" class="mat-hide-md">@L["Tokens.LastUsed"]</th>
+                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var k in Model.Items)
+                {
+                    <tr>
+                        <td data-label="@L["Common.Name"]" class="mg-lines"><a class="mg-name" href="/Account/Keys/Edit?id=@k.Id">@Ui.Icon("key")<span>@k.Name</span></a><small class="mg-block-line mg-digest mg-muted">@k.Fingerprint</small></td>
+                        <td data-label="@L["Keys.Type"]" class="mat-mono mat-hide-sm">@k.Kind @k.Bits</td>
+                        <td data-label="@L["Tokens.Scope"]"><span class="mat-pill @(k.Scope == TokenScope.Write ? "mat-pill--accent" : "mat-pill--plain")">@L["Tokens.Scope." + k.Scope]</span></td>
+                        <td data-label="@L["Tokens.LastUsed"]" class="mat-mono mat-hide-md">@(k.LastUsed is null ? L["Common.Never"].Value : Dates.Stamp(k.LastUsed, Model.Zone))</td>
+                        <td class="mat-table__cell-actions"><div class="mat-table__actions"><a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/Account/Keys/Edit?id=@k.Id" aria-label="@L["Common.OpenNamed", k.Name]" data-tip="@L["Common.Open"]">@Ui.Icon("chevron-right")</a></div></td>
+                    </tr>
+                }
+            </tbody>
+        </mg-table>
+    }
+    <div class="mat-actions">
+        <a class="mat-btn mat-btn--primary" href="/Account/Keys/Edit">@Ui.Icon("plus")<span>@L["Keys.New"]</span></a>
+    </div>
+</div>
+
+<div class="mat-card mg-mt">
+    <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("terminal")@L["Keys.HowTo"]</h2></div>
+    <div class="mat-card__body">
+        @if (!Model.SshRunning)
+        {
+            <div class="mat-alert mat-alert--info" role="status">@Ui.Icon("info")<div class="mat-alert__body">@L["Keys.Off"] <a href="/Account/Tokens">@L["Tokens.Title"]</a></div></div>
+        }
+        <partial name="_Commands" model="Model.Commands" />
+        <p class="mg-muted mg-mt">@L["Keys.HowTo.Text"]</p>
+        @if (Model.HostKeys.Count > 0)
+        {
+            <h3 class="mg-h3">@L["Keys.HostKeys"]</h3>
+            <dl class="mat-kv">
+                @foreach (var h in Model.HostKeys)
+                {
+                    <dt class="mat-mono">@h.Kind</dt><dd class="mg-digest">@h.Fingerprint</dd>
+                }
+            </dl>
+        }
+    </div>
+</div>

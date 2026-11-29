@@ -6,7 +6,9 @@ using MatGit.Data;
 using MatGit.Localization;
 using MatGit.Platform;
 using MatGit.Services;
+using MatGit.Services.Api;
 using MatGit.Services.Git;
+using MatGit.Services.Hooks;
 using MatGit.Services.Mail;
 using MatPlatform;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -19,6 +21,12 @@ using Microsoft.EntityFrameworkCore;
 if (args.Contains("--healthcheck"))
 {
     return await HealthCheck.RunAsync();
+}
+
+// sshd runs the app as its helper (a key, or git for a key): answered before the web host is built
+if (args is ["--ssh", ..])
+{
+    return await SshHelper.RunAsync(args[1..]);
 }
 
 var builder = WebApplication.CreateBuilder(args);
@@ -63,9 +71,19 @@ builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<MenuService>();
 builder.Services.AddHostedService<MaintenanceService>();
 
+// Git over SSH: OpenSSH's sshd as a child process on port 7022 (in the image), its keys and settings in /data/ssh, the keys of the people asked from the app.
+var ssh = builder.Configuration.GetSection("Ssh").Get<SshOptions>() ?? new SshOptions();
+builder.Services.AddSingleton(sp => new SshServer(Path.Combine(dataDir, "ssh"), ssh, sp.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>(),
+    sp.GetRequiredService<IHostApplicationLifetime>(), sp.GetRequiredService<ILogger<SshServer>>()));
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SshServer>());
+
 // The mail through MatSMTP (only when the environment names it).
 builder.Services.AddSingleton<MailService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<MailService>());
+
+// The webhooks: written to the database when something happens, delivered in the background (signed, never into the local network unless System allows it).
+builder.Services.AddSingleton<WebhookQueue>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<WebhookQueue>());
 
 // The Mat platform contract (MatDesign docs/PLATFORM.md, contract 2): /api, /api/health, /api/state, /api/configure, /api/actions with MAT_API_KEY or a token of
 // MatIdentity, what MatGit consumes (identity.oidc, mail.smtp; shown in Administration → Connections) and the contributions to a shell. The package MatPlatform
@@ -226,6 +244,8 @@ app.MapPost("/language", async (HttpContext http, CurrentUser me, AppDbContext d
 app.MapGet("/health", async (AppDbContext db) => await db.Database.CanConnectAsync() ? Results.Ok("ok") : Results.StatusCode(503)).AllowAnonymous();
 
 app.MapGit();
+app.MapApi();
+app.MapSsh();
 app.MapMatPlatform();
 app.MapRazorPages();
 

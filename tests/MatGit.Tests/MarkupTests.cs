@@ -59,6 +59,7 @@ public sealed partial class MarkupTests
             }
         }
 
-        Assert.Empty(used.Where(n => !known.Contains(n)));
+        var missing = used.Where(n => !known.Contains(n)).ToList();
+        Assert.Empty(missing);
     }
 }

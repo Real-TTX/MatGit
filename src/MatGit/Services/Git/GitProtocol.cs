@@ -5,6 +5,12 @@ using Microsoft.AspNetCore.Http.Features;
 
 namespace MatGit.Services.Git;
 
+/// <summary>A command of git over SSH: the service (<see cref="GitProtocol.UploadPack"/> or <see cref="GitProtocol.ReceivePack"/>) and the repository it is for.</summary>
+public sealed record SshGitCommand(string Service, string Owner, string Repository)
+{
+    public bool IsPush => Service == GitProtocol.ReceivePack;
+}
+
 /// <summary>
 /// The smart HTTP protocol of git (what <c>git http-backend</c> does): the advertisement of the refs (<c>GET …/info/refs?service=…</c>) and the two services,
 /// <c>git-upload-pack</c> (clone, fetch, pull) and <c>git-receive-pack</c> (push), both run as <c>git &lt;service&gt; --stateless-rpc</c> with the request as their input
@@ -19,6 +25,44 @@ public static partial class GitProtocol
     private static partial Regex ProtocolValueRegex();
 
     public static bool IsService(string? name) => name is UploadPack or ReceivePack;
+
+    /// <summary>
+    /// What git asks for over SSH (<c>SSH_ORIGINAL_COMMAND</c>): <c>git-upload-pack '/owner/repo.git'</c> (an address <c>ssh://…/owner/repo.git</c>), the same without
+    /// the slash (<c>git@host:owner/repo.git</c>), or <c>git upload-pack …</c>; null for anything else (no shell, no other program, no path outside the repositories).
+    /// </summary>
+    public static SshGitCommand? ParseSshCommand(string? command)
+    {
+        var text = (command ?? string.Empty).Trim();
+        string? service = null;
+        foreach (var (prefix, name) in new[] { ("git-upload-pack ", UploadPack), ("git upload-pack ", UploadPack), ("git-receive-pack ", ReceivePack), ("git receive-pack ", ReceivePack) })
+        {
+            if (text.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                service = name;
+                text = text[prefix.Length..].Trim();
+                break;
+            }
+        }
+
+        if (service is null)
+        {
+            return null;
+        }
+
+        // git quotes the path ('…'); a name of MatGit has no quote, backslash or space, so anything with one is not a repository of MatGit
+        if (text.Length >= 2 && text[0] == '\'' && text[^1] == '\'')
+        {
+            text = text[1..^1];
+        }
+
+        if (text.Length == 0 || text.Any(ch => ch is '\'' or '"' or '\\' or '~' || char.IsWhiteSpace(ch) || char.IsControl(ch)))
+        {
+            return null;
+        }
+
+        var parts = text.Trim('/').Split('/');
+        return parts.Length == 2 && parts[0].Length > 0 && parts[1].Length > 0 ? new SshGitCommand(service, parts[0], parts[1]) : null;
+    }
 
     /// <summary>The value of <c>Git-Protocol</c> for git (<c>version=2</c>), or null when there is none or it has characters git does not use there.</summary>
     public static string? ProtocolOf(HttpRequest request)

@@ -12,7 +12,7 @@ namespace MatGit.Pages.Admin;
 /// new ones, imports from the local network, the housekeeping). Beside it what is in the installation. The same values as the platform API; an address
 /// <c>MAT_PUBLIC_URL</c> sets is shown read-only.
 /// </summary>
-public sealed class SystemModel(MailService mail, MatPlatformSettings platform, RepositoryStore store) : AppPageModel
+public sealed class SystemModel(MailService mail, MatPlatformSettings platform, RepositoryStore store, SshServer ssh) : AppPageModel
 {
     public static readonly string[] Tabs = ["general", "repositories"];
 
@@ -29,6 +29,12 @@ public sealed class SystemModel(MailService mail, MatPlatformSettings platform, 
     [BindProperty] public string DefaultBranch { get; set; } = "main";
 
     [BindProperty] public bool ImportFromLocalNetwork { get; set; }
+
+    /// <summary>The port of SSH in the clone addresses; empty: the one sshd listens on.</summary>
+    [BindProperty] public string SshPort { get; set; } = string.Empty;
+
+    /// <summary>The SSH server of the app: whether it runs, and on which port.</summary>
+    public SshServer Ssh => ssh;
 
     public bool PublicUrlFixed { get; private set; }
 
@@ -58,6 +64,7 @@ public sealed class SystemModel(MailService mail, MatPlatformSettings platform, 
         PublicUrl = s.PublicUrl ?? string.Empty;
         DefaultBranch = s.DefaultBranch;
         ImportFromLocalNetwork = s.ImportFromLocalNetwork;
+        SshPort = s.SshPort?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
     }
 
     public async Task<IActionResult> OnPostAsync()
@@ -66,7 +73,7 @@ public sealed class SystemModel(MailService mail, MatPlatformSettings platform, 
 
         // each tab sends its own fields; the others stay as they are
         var change = Tab == "repositories"
-            ? new SettingsChange(DefaultBranch: DefaultBranch, ImportFromLocalNetwork: ImportFromLocalNetwork)
+            ? new SettingsChange(DefaultBranch: DefaultBranch, ImportFromLocalNetwork: ImportFromLocalNetwork, SshPort: PortOf(SshPort))
             : new SettingsChange(RegistrationOpen: RegistrationOpen, PublicUrl: PublicUrl, RequireSignIn: RequireSignIn, UsersCreateOrganizations: UsersCreateOrganizations);
         if (await Instance.SaveSettingsAsync(Db, platform, Actor, change, HttpContext.RequestAborted) is { } problem)
         {
@@ -85,6 +92,11 @@ public sealed class SystemModel(MailService mail, MatPlatformSettings platform, 
         Flash(Text.T("System.CleanedUp", result.Sessions, result.Repositories));
         return LocalRedirect("/Admin/System?tab=repositories");
     }
+
+    /// <summary>Empty is 0 (the port sshd listens on), a number is itself, anything else -1 (refused by the business layer).</summary>
+    private static int PortOf(string text)
+        => string.IsNullOrWhiteSpace(text) ? 0
+            : int.TryParse(text.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var port) && port > 0 ? port : -1;
 
     private async Task LoadAsync()
     {

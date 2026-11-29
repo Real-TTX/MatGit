@@ -1,0 +1,66 @@
+@page "/{owner}/{repo}/settings/hooks/delivery"
+@model MatGit.Pages.Repo.WebhookDeliveryModel
+@using MatGit.Services.Hooks
+@{
+    var r = Model.Repo;
+    var d = Model.Delivery;
+    var what = d.Action is null ? d.Event : $"{d.Event} · {d.Action}";
+    var hook = $"{r.Url}/settings/hooks/edit?id={d.WebhookId}";
+    ViewData["Title"] = $"{what} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (L["Repos.Tab.Settings"].Value, r.Url + "/settings"), (L["Webhooks.Title"].Value, r.Url + "/settings/hooks"), (Webhooks.Address(d.Url), hook), (what, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+<partial name="Repo/_SettingsTabs" model="@((r, "hooks"))" />
+
+<div class="mat-card">
+    <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("activity")<span class="mat-mono">@what</span></h2></div>
+    <div class="mat-card__body">
+        <dl class="mat-kv">
+            <dt>@L["Webhooks.Result"]</dt><dd><partial name="Repo/_DeliveryState" model="@(((DeliveryState?)d.State, d.StatusCode))" />@if (d.IsTest) { <span class="mat-pill mat-pill--info">@L["Webhooks.TestPill"]</span> }</dd>
+            @if (Model.ErrorText is { } error)
+            {
+                <dt>@L["Webhooks.Error"]</dt><dd>@error</dd>
+            }
+            <dt>@L["Webhooks.Url"]</dt><dd class="mat-mono">@d.Url</dd>
+            <dt>@L["Webhooks.Queued"]</dt><dd class="mat-mono">@Dates.Stamp(d.Created, Model.Zone)</dd>
+            <dt>@L["Webhooks.Time"]</dt><dd class="mat-mono">@(d.Delivered is { } at ? Dates.Stamp(at, Model.Zone) : "–")</dd>
+            <dt>@L["Webhooks.Duration"]</dt><dd class="mat-mono">@(d.DurationMs is { } ms ? L["Webhooks.Ms", ms].Value : "–")</dd>
+            <dt>@L["Webhooks.DeliveryId"]</dt><dd class="mat-mono">@d.DeliveryId</dd>
+        </dl>
+    </div>
+</div>
+
+<div class="mat-cols mg-mt">
+    <div class="mat-col-12 mat-col-lg-6">
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("upload")@L["Webhooks.Request"]</h2></div>
+            <div class="mat-card__body">
+                <pre class="mg-pre" tabindex="0" aria-label="@L["Webhooks.Headers"]">@(d.RequestHeaders ?? "–")</pre>
+                <div class="mg-mt"><pre class="mg-pre" tabindex="0" aria-label="@L["Webhooks.Payload"]">@Model.Payload</pre></div>
+            </div>
+        </div>
+    </div>
+    <div class="mat-col-12 mat-col-lg-6">
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("download")@L["Webhooks.Response"]</h2></div>
+            <div class="mat-card__body">
+                @if (d.StatusCode is null)
+                {
+                    <p class="mg-muted">@L[d.State is DeliveryState.Pending or DeliveryState.Sending ? "Webhooks.Response.Waiting" : "Webhooks.Response.None"]</p>
+                }
+                else
+                {
+                    <pre class="mg-pre" tabindex="0" aria-label="@L["Webhooks.Headers"]">@(d.ResponseHeaders ?? "–")</pre>
+                    <div class="mg-mt"><pre class="mg-pre" tabindex="0" aria-label="@L["Webhooks.Body"]">@(string.IsNullOrEmpty(d.ResponseBody) ? "–" : d.ResponseBody)</pre></div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<form method="post" novalidate class="mg-mt">
+    <mg-buttons save="@L["Webhooks.Redeliver"]" save-icon="refresh" back="@hook" />
+</form>

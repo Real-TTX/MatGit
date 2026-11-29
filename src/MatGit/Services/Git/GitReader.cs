@@ -261,6 +261,39 @@ public static class GitReader
         => (await GitCli.RunAsync(dir, ["merge-base", "--is-ancestor", "--end-of-options", ancestor, commit], ct)).ExitCode == 0;
 
     /// <summary>
+    /// The paths a commit added, removed and changed, against its first parent (the first commit against nothing; renames count as removed and added), as a push
+    /// payload lists them.
+    /// </summary>
+    public static async Task<(List<string> Added, List<string> Removed, List<string> Modified)> ChangedPathsAsync(string dir, GitCommit commit, CancellationToken ct)
+    {
+        var args = new List<string> { "diff-tree", "-r", "-z", "--no-commit-id", "--name-status", "--no-renames" };
+        if (commit.Parents.Count == 0)
+        {
+            args.AddRange(["--root", "--end-of-options", commit.Id]);
+        }
+        else
+        {
+            args.AddRange(["--end-of-options", commit.Parents[0], commit.Id]);
+        }
+
+        var result = await GitCli.RunAsync(dir, args, ct);
+        var (added, removed, modified) = (new List<string>(), new List<string>(), new List<string>());
+        var parts = result.Ok ? result.Output.Split('\0', StringSplitOptions.RemoveEmptyEntries) : [];
+        for (var i = 0; i + 1 < parts.Length; i += 2)
+        {
+            var list = parts[i].Trim() switch
+            {
+                "A" => added,
+                "D" => removed,
+                _ => modified,
+            };
+            list.Add(parts[i + 1]);
+        }
+
+        return (added, removed, modified);
+    }
+
+    /// <summary>
     /// The last commit that changed each entry of a folder: one walk through the history of the folder (newest first) that stops when every entry is found, or after
     /// <paramref name="maxCommits"/> commits (the rest stays unknown).
     /// </summary>

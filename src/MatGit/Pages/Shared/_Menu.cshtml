@@ -56,6 +56,7 @@
             <li><a class="@Cls(path.Equals("/Account", StringComparison.OrdinalIgnoreCase))" href="/Account" aria-current="@Cur(path.Equals("/Account", StringComparison.OrdinalIgnoreCase))">@Ui.Icon("user")<span>@L["Settings.Profile"]</span></a></li>
             <li><a class="@Cls(Under("/Account/Password"))" href="/Account/Password" aria-current="@Cur(Under("/Account/Password"))">@Ui.Icon("lock")<span>@L["Password.Title"]</span></a></li>
             <li><a class="@Cls(Under("/Account/Tokens"))" href="/Account/Tokens" aria-current="@Cur(Under("/Account/Tokens"))">@Ui.Icon("key")<span>@L["Tokens.Title"]</span></a></li>
+            <li><a class="@Cls(Under("/Account/Keys"))" href="/Account/Keys" aria-current="@Cur(Under("/Account/Keys"))">@Ui.Icon("terminal")<span>@L["Keys.Title"]</span></a></li>
             <li><a class="@Cls(Under("/Account/Data"))" href="/Account/Data" aria-current="@Cur(Under("/Account/Data"))">@Ui.Icon("database")<span>@L["Data.Title"]</span></a></li>
         </ul>
     </nav>

@@ -37,6 +37,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, Current
 
     public DbSet<AccessToken> AccessTokens => Set<AccessToken>();
 
+    public DbSet<Webhook> Webhooks => Set<Webhook>();
+
+    public DbSet<WebhookDelivery> WebhookDeliveries => Set<WebhookDelivery>();
+
+    public DbSet<SshKey> SshKeys => Set<SshKey>();
+
     public DbSet<Activity> Activities => Set<Activity>();
 
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
@@ -195,6 +201,41 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, Current
             e.Property(x => x.SecretPrefix).HasMaxLength(16);
         });
 
+        b.Entity<Webhook>(e =>
+        {
+            e.ToTable("Webhook");
+            e.HasIndex(x => x.RepositoryId);
+            e.HasOne(x => x.Repository).WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Url).HasMaxLength(500);
+            e.Property(x => x.SecretProtected).HasMaxLength(1000);
+        });
+
+        b.Entity<WebhookDelivery>(e =>
+        {
+            e.ToTable("WebhookDelivery");
+            e.HasIndex(x => x.DeliveryId).IsUnique();
+            e.HasIndex(x => new { x.WebhookId, x.CreateDate });
+            e.HasIndex(x => new { x.State, x.CreateDate });
+            e.HasIndex(x => x.CreateDate);
+            e.HasOne(x => x.Webhook).WithMany().HasForeignKey(x => x.WebhookId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Event).HasMaxLength(30);
+            e.Property(x => x.Action).HasMaxLength(30);
+            e.Property(x => x.Url).HasMaxLength(500);
+            e.Property(x => x.Error).HasMaxLength(500);
+        });
+
+        b.Entity<SshKey>(e =>
+        {
+            e.ToTable("SshKey");
+            e.HasIndex(x => x.Fingerprint).IsUnique();
+            e.HasIndex(x => x.UserId);
+            e.HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.KeyType).HasMaxLength(64);
+            e.Property(x => x.PublicKey).HasMaxLength(8192);
+            e.Property(x => x.Fingerprint).HasMaxLength(64);
+        });
+
         b.Entity<Activity>(e =>
         {
             e.ToTable("Activity");
@@ -212,6 +253,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, Current
         {
             e.ToTable("SystemSetting");
             e.Property(x => x.PublicUrl).HasMaxLength(300);
+            e.Property(x => x.SeenUrl).HasMaxLength(300);
             e.Property(x => x.DefaultBranch).HasMaxLength(100);
         });
     }

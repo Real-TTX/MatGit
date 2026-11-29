@@ -1,6 +1,6 @@
 # MatGit
 
-> MatGit is a self-hosted Git server with a web interface, an alternative to Gitea: repositories (clone and push over HTTPS with the smart HTTP protocol of git), their code, commits, branches and tags, issues with labels and an assignee, pull requests from branches and forks with merge, squash or fast-forward, people and organizations. Part of the Mat family of self-hosted apps.
+> MatGit is a self-hosted Git server with a web interface, an alternative to Gitea: repositories (clone and push over HTTPS with the smart HTTP protocol of git, or over SSH), their code, commits, branches and tags, issues with labels and an assignee, pull requests from branches and forks with merge, squash or fast-forward, people and organizations. Part of the Mat family of self-hosted apps.
 
 Public repositories of public owners can be read without an account (unless the installation asks everybody to sign in); private ones only by the people who have access. The interface is available in English and German.
 
@@ -17,6 +17,7 @@ Public repositories of public owners can be read without an account (unless the 
 ## Git
 
 - Clone: `git clone https://<host>/{owner}/{repo}.git`. A private repository and every push ask for a user name and a password: the user name of the account and a personal access token (`mgt_…`, made under Account → Access tokens; read only, or read and write). A local account may also use its password.
+- Over SSH: `git clone ssh://git@<host>:7022/{owner}/{repo}.git` with a public key added under Settings → SSH keys (read only, or read and write); `ssh -T -p 7022 git@<host>` greets the person.
 - Protocol versions 0, 1 and 2 of git are served; partial clones (`--filter`) are allowed.
 
 ## What people can do
@@ -30,5 +31,9 @@ Public repositories of public owners can be read without an account (unless the 
 ## Interfaces
 
 - Git over HTTP under `/{owner}/{repo}.git` (`info/refs`, `git-upload-pack`, `git-receive-pack`).
+- Git over SSH (OpenSSH's sshd, port 7022; the port shown in the clone addresses is set on Administration → System).
+- `/api/v1`: a REST API modelled on the Gitea API (the person, repositories, branches, labels, issues with comments, pull requests), with an access token
+  (`Authorization: token mgt_…`); tools written for Gitea, such as `tea`, work with it.
+- Webhooks per repository (`push`, `issues`, `pull_request`, `issue_comment`): JSON in the shapes of Gitea, signed with HMAC-SHA256 (`X-MatGit-Signature-256`).
 - `/api`: the Mat platform contract (description, health, state, settings, actions, connections) for Mattiverse and other consumers.
 - Sign-in through MatIdentity (OpenID Connect) and mail through MatSMTP, both optional.

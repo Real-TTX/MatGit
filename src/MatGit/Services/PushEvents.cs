@@ -1,5 +1,6 @@
 using MatGit.Data;
 using MatGit.Services.Git;
+using MatGit.Services.Hooks;
 using Microsoft.EntityFrameworkCore;
 
 namespace MatGit.Services;
@@ -11,6 +12,43 @@ namespace MatGit.Services;
 /// </summary>
 public static class PushEvents
 {
+    /// <summary>What a push changed: the refs of two snapshots (<see cref="GitReader.RefSnapshotAsync"/>) that differ, created and deleted ones too.</summary>
+    public static List<RefChange> Between(IReadOnlyDictionary<string, string> before, IReadOnlyDictionary<string, string> after)
+        => [.. before.Keys.Union(after.Keys).Select(r => new RefChange(r, before.GetValueOrDefault(r), after.GetValueOrDefault(r))).Where(x => x.Before != x.After)];
+
+    /// <summary>
+    /// What a push changed as git's <c>post-receive</c> says it (<c>&lt;old&gt; &lt;new&gt; &lt;ref&gt;</c> per line, the zero id for a ref created or deleted): exactly the
+    /// refs of this push, whatever else changed meanwhile. Branches and tags only, as <see cref="GitReader.RefSnapshotAsync"/> sees them; a line not like that is left out.
+    /// </summary>
+    public static List<RefChange> FromPostReceive(string lines)
+    {
+        var changes = new List<RefChange>();
+        foreach (var line in lines.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = line.Split(' ');
+            if (parts.Length != 3 || !IsObjectId(parts[0]) || !IsObjectId(parts[1]) || !IsBranchOrTag(parts[2]) || changes.Any(x => x.Ref == parts[2]))
+            {
+                continue;
+            }
+
+            var change = new RefChange(parts[2], IsZero(parts[0]) ? null : parts[0], IsZero(parts[1]) ? null : parts[1]);
+            if (change.Before != change.After)
+            {
+                changes.Add(change);
+            }
+        }
+
+        return changes;
+    }
+
+    private static bool IsObjectId(string id) => id.Length is 40 or 64 && id.All(char.IsAsciiHexDigitLower);
+
+    private static bool IsZero(string id) => id.All(x => x == '0');
+
+    private static bool IsBranchOrTag(string name)
+        => (name.StartsWith("refs/heads/", StringComparison.Ordinal) && GitNames.IsRefName(name["refs/heads/".Length..]))
+            || (name.StartsWith("refs/tags/", StringComparison.Ordinal) && GitNames.IsRefName(name["refs/tags/".Length..]));
+
     public static async Task AfterChangeAsync(GitContext c, Actor actor, long repoId, IReadOnlyList<RefChange> changes, CancellationToken ct, bool fromMerge = false)
     {
         if (changes.Count == 0)
@@ -66,6 +104,9 @@ public static class PushEvents
         }
 
         await UpdatePullsAsync(c, actor, repo, changes, ct);
+
+        // the webhooks hear of every change of a branch or a tag (a merge in the browser too: CI builds the base)
+        await Webhooks.PushAsync(c, actor, repo.Id, changes, ct);
     }
 
     private static async Task UpdatePullsAsync(GitContext c, Actor actor, Repository repo, IReadOnlyList<RefChange> changes, CancellationToken ct)
@@ -80,6 +121,7 @@ public static class PushEvents
 
         // pull requests whose head is a branch that moved: fetch the head into their base, say so in the timeline
         var heads = await c.Db.PullRequests.Include(p => p.Issue).Where(p => p.HeadRepositoryId == repo.Id && names.Contains(p.HeadBranch) && !p.Issue!.IsClosed).ToListAsync(ct);
+        var synchronized = new List<(long RepositoryId, int Number)>();
         foreach (var pull in heads)
         {
             var change = moved[pull.HeadBranch];
@@ -94,15 +136,20 @@ public static class PushEvents
             pull.HeadCommit = change.After;
             c.Db.IssueComments.Add(new IssueComment { IssueId = pull.IssueId, AuthorId = actor.UserId, Kind = CommentKind.Pushed, Detail = $"{count}|{change.After}" });
             pull.Issue.UpdateDate = DateTime.UtcNow;
+            synchronized.Add((pull.Issue.RepositoryId, pull.Issue.Number));
         }
 
         await c.Db.SaveChangesAsync(ct);
+        foreach (var (baseId, number) in synchronized)
+        {
+            await Webhooks.IssueAsync(c, actor, baseId, number, "synchronized", ct);
+        }
 
         // pull requests into a branch that moved: merged when their head is part of the base now
         var bases = await c.Db.PullRequests.Include(p => p.Issue).Where(p => p.Issue!.RepositoryId == repo.Id && names.Contains(p.BaseBranch) && !p.Issue.IsClosed && !p.IsMerged)
             .ToListAsync(ct);
         var dir = c.PathOf(repo.Id);
-        var merged = false;
+        var merged = new List<int>();
         foreach (var pull in bases)
         {
             var head = await GitReader.ResolveAsync(dir, $"refs/pull/{pull.Issue!.Number}/head", ct);
@@ -120,13 +167,18 @@ public static class PushEvents
             pull.Issue.IsClosed = true;
             pull.Issue.ClosedDate = DateTime.UtcNow;
             c.Db.IssueComments.Add(new IssueComment { IssueId = pull.IssueId, AuthorId = actor.UserId, Kind = CommentKind.Merged, Detail = after });
-            merged = true;
+            merged.Add(pull.Issue.Number);
         }
 
         await c.Db.SaveChangesAsync(ct);
-        if (merged)
+        if (merged.Count > 0)
         {
             await IssueCounters.RefreshAsync(c.Db, repo.Id, ct);
+        }
+
+        foreach (var number in merged)
+        {
+            await Webhooks.IssueAsync(c, actor, repo.Id, number, "closed", ct);
         }
     }
 }

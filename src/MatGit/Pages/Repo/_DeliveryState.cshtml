@@ -1,0 +1,18 @@
+@model (DeliveryState? State, int? StatusCode)
+@* how a delivery of a webhook went: the HTTP status of the answer, or why there was none *@
+@switch (Model.State)
+{
+    case DeliveryState.Succeeded:
+        <span class="mat-pill mat-pill--ok">@Model.StatusCode</span>
+        break;
+    case DeliveryState.Failed:
+        <span class="mat-pill mat-pill--error">@(Model.StatusCode?.ToString() ?? L["Webhooks.State.Failed"].Value)</span>
+        break;
+    case DeliveryState.Pending:
+    case DeliveryState.Sending:
+        <span class="mat-pill mat-pill--busy">@L[Model.State == DeliveryState.Pending ? "Webhooks.State.Pending" : "Webhooks.State.Sending"]</span>
+        break;
+    default:
+        <span class="mg-muted">@L["Common.Never"]</span>
+        break;
+}

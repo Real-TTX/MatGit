@@ -15,14 +15,14 @@ public sealed record InstanceSnapshot(int Users, int Admins, int Organizations, 
 /// while it is set (then <see cref="PublicUrlFixed"/>), else the stored one.
 /// </summary>
 public sealed record SystemSettings(bool RegistrationOpen, string? PublicUrl, bool PublicUrlFixed, bool RequireSignIn, bool UsersCreateOrganizations, string DefaultBranch,
-    bool ImportFromLocalNetwork, DateTime? LastMaintenance);
+    bool ImportFromLocalNetwork, DateTime? LastMaintenance, int? SshPort = null);
 
 /// <summary>What the housekeeping did.</summary>
-public sealed record CleanUpResult(int Sessions, int Repositories);
+public sealed record CleanUpResult(int Sessions, int Repositories, int Deliveries = 0);
 
-/// <summary>A change of the settings of the system: <c>null</c> leaves a value as it is.</summary>
+/// <summary>A change of the settings of the system: <c>null</c> leaves a value as it is; <see cref="SshPort"/> 0 clears it (the port sshd listens on again).</summary>
 public sealed record SettingsChange(bool? RegistrationOpen = null, string? PublicUrl = null, bool? RequireSignIn = null, bool? UsersCreateOrganizations = null,
-    string? DefaultBranch = null, bool? ImportFromLocalNetwork = null);
+    string? DefaultBranch = null, bool? ImportFromLocalNetwork = null, int? SshPort = null);
 
 /// <summary>
 /// The installation as a whole: its numbers, the settings of the system, the state of the database and of the volume, and the housekeeping (ended sessions,
@@ -39,8 +39,44 @@ public static class Instance
     {
         var platform = http.RequestServices.GetRequiredService<MatPlatformSettings>();
         var stored = await SettingsStore.LoadAsync(db, http.RequestAborted);
-        return PublicUrlOf(stored, platform) ?? $"{http.Request.Scheme}://{http.Request.Host.Value}{http.Request.PathBase}";
+        return PublicUrlOf(stored, platform) ?? RequestUrl(http);
     }
+
+    /// <summary>
+    /// The address for work that has no request of a browser (a push over SSH: the helper calls on the loopback address): the public address, else the one an
+    /// administrator last opened MatGit at (<see cref="RememberUrlAsync"/>), else the one of the request. Never empty, so the links of webhooks and mails are absolute.
+    /// </summary>
+    public static async Task<string> BackgroundBaseUrlAsync(AppDbContext db, HttpContext http)
+    {
+        var platform = http.RequestServices.GetRequiredService<MatPlatformSettings>();
+        var stored = await SettingsStore.LoadAsync(db, http.RequestAborted);
+        return PublicUrlOf(stored, platform) ?? NormalizePublicUrl(stored.SeenUrl) ?? RequestUrl(http);
+    }
+
+    /// <summary>
+    /// Remembers the address of a page an administrator opens while no public address is set, for <see cref="BackgroundBaseUrlAsync"/>; written only when it
+    /// changes. Only administrators: the <c>Host</c> of anybody else's request must not decide the links everybody's webhooks carry.
+    /// </summary>
+    public static async Task RememberUrlAsync(AppDbContext db, HttpContext http, bool isAdmin)
+    {
+        if (!isAdmin || !HttpMethods.IsGet(http.Request.Method))
+        {
+            return;
+        }
+
+        var platform = http.RequestServices.GetRequiredService<MatPlatformSettings>();
+        var stored = await SettingsStore.LoadAsync(db, http.RequestAborted);
+        var seen = RequestUrl(http);
+        if (PublicUrlOf(stored, platform) is not null || stored.SeenUrl == seen || seen.Length > 300 || !IsPublicUrl(seen))
+        {
+            return;
+        }
+
+        stored.SeenUrl = seen;
+        await db.SaveChangesAsync(http.RequestAborted);
+    }
+
+    private static string RequestUrl(HttpContext http) => $"{http.Request.Scheme}://{http.Request.Host.Value}{http.Request.PathBase}".TrimEnd('/');
 
     public static async Task<bool> CanConnectAsync(AppDbContext db, CancellationToken ct = default)
     {
@@ -109,7 +145,7 @@ public static class Instance
     {
         var s = await SettingsStore.LoadAsync(db, ct);
         return new SystemSettings(s.RegistrationOpen, PublicUrlOf(s, platform), platform.AppPublicUrl is not null, s.RequireSignIn, s.UsersCreateOrganizations, s.DefaultBranch,
-            s.ImportFromLocalNetwork, s.LastMaintenanceDate);
+            s.ImportFromLocalNetwork, s.LastMaintenanceDate, s.SshPort);
     }
 
     /// <summary>
@@ -140,7 +176,17 @@ public static class Instance
             return ("DefaultBranch", Text.T("Repos.Branch.Invalid"));
         }
 
+        if (change.SshPort is < 0 or > 65535)
+        {
+            return ("SshPort", Text.T("System.SshPort.Invalid"));
+        }
+
         var s = await SettingsStore.LoadAsync(db, ct);
+        if (change.SshPort is { } port)
+        {
+            s.SshPort = port == 0 ? null : port;
+        }
+
         s.RegistrationOpen = change.RegistrationOpen ?? s.RegistrationOpen;
         if (publicUrl is not null)
         {
@@ -165,11 +211,15 @@ public static class Instance
 
     public static bool IsPublicUrl(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
 
-    /// <summary>The housekeeping: ended sessions go, git packs every repository when it is time and its size is measured again, folders of unfinished work go.</summary>
+    /// <summary>
+    /// The housekeeping: ended sessions go, deliveries of webhooks older than 30 days go, git packs every repository when it is time and its size is measured again,
+    /// folders of unfinished work go.
+    /// </summary>
     public static async Task<CleanUpResult> CleanUpAsync(GitContext c, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
         var sessions = await c.Db.Sessions.Where(s => s.IsRevoked || s.ExpiresDate < now.AddDays(-1)).ExecuteDeleteAsync(ct);
+        var deliveries = await Hooks.Webhooks.CleanUpAsync(c.Db, now, ct);
         var ids = await c.Db.Repositories.Select(r => r.Id).ToListAsync(ct);
         foreach (var id in ids)
         {
@@ -190,6 +240,6 @@ public static class Instance
         }
 
         await c.Db.SystemSettings.Where(s => s.Id == 1).ExecuteUpdateAsync(s => s.SetProperty(x => x.LastMaintenanceDate, now), ct);
-        return new CleanUpResult(sessions, ids.Count);
+        return new CleanUpResult(sessions, ids.Count, deliveries);
     }
 }

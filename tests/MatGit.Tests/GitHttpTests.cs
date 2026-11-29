@@ -15,6 +15,7 @@ namespace MatGit.Tests;
 /// Git over HTTP end to end: MatGit on a real port (Kestrel) and the real git client: clone, push, a token that only reads, a private repository for nobody else,
 /// protocol version 2, what a push changes in the app.
 /// </summary>
+[Collection(KestrelCollection.Name)]
 public sealed class GitHttpTests : IAsyncLifetime
 {
     private TestDatabase? _database;

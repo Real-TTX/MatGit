@@ -89,7 +89,7 @@ public sealed class PullModel : RepoPageModel
             return SignInFirst();
         }
 
-        var (ok, error) = await Issues.CommentAsync(Git, Actor, Repo, Number, Body, close, HttpContext.RequestAborted);
+        var (ok, error, _) = await Issues.CommentAsync(Git, Actor, Repo, Number, Body, close, HttpContext.RequestAborted);
         if (!ok)
         {
             FlashError(error?.Message ?? Text.T("Common.NotAllowed"));

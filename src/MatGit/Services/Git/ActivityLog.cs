@@ -73,7 +73,7 @@ public static class ActivityLog
     /// <summary>The actions in the log (for the filter).</summary>
     public static readonly IReadOnlyList<string> Actions =
         ["push", "create", "import", "fork", "rename", "settings", "delete", "issue.open", "issue.close", "issue.reopen", "pull.open", "pull.merge", "pull.close",
-         "comment", "branch.delete", "file.edit", "collaborator", "org.create", "org.update", "org.delete", "org.member", "token", "settings.system"];
+         "comment", "branch.delete", "file.edit", "collaborator", "webhook", "org.create", "org.update", "org.delete", "org.member", "token", "sshkey", "settings.system"];
 
     private static async Task<List<ActivityRow>> Rows(AppDbContext db, IQueryable<Activity> query, CancellationToken ct)
         => await query.Select(a => new ActivityRow(a.Id, a.OccurredDate, a.Action, a.Target, a.Detail,

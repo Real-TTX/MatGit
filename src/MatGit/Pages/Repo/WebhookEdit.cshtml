@@ -1,0 +1,107 @@
+@page "/{owner}/{repo}/settings/hooks/edit"
+@model MatGit.Pages.Repo.WebhookEditModel
+@using MatGit.Services.Hooks
+@{
+    var r = Model.Repo;
+    var existing = Model.Existing;
+    var title = existing is null ? L["Webhooks.New"].Value : Webhooks.Address(existing.Url);
+    ViewData["Title"] = $"{title} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (L["Repos.Tab.Settings"].Value, r.Url + "/settings"), (L["Webhooks.Title"].Value, r.Url + "/settings/hooks"), (existing is null ? L["Common.New"].Value : title, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+<partial name="Repo/_SettingsTabs" model="@((r, "hooks"))" />
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-7">
+        <form class="mat-form" method="post" novalidate>
+            <partial name="_FormSummary" model="ViewData.ModelState" />
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("link")@title</h2></div>
+                <div class="mat-card__body mat-form">
+                    <mg-field name="Address" kind="url" label="@L["Webhooks.Url"]" required value="@Model.Address" mono maxlength="500" placeholder="https://ci.example.com/hooks/matgit" inputmode="url" autocomplete="off" autofocus="@Model.IsNew" hint="@L["Webhooks.Url.Hint"]" msg-required="@L["Webhooks.Url.Required"]" />
+                    <mg-field name="Secret" kind="password" label="@L["Webhooks.Secret"]" optional maxlength="200" autocomplete="new-password" hint="@L[existing?.HasSecret == true ? "Webhooks.Secret.Kept" : "Webhooks.Secret.Hint"]" />
+                    @if (existing?.HasSecret == true)
+                    {
+                        <mg-field name="ClearSecret" kind="check" label="@L["Webhooks.Secret.Clear"]" value="@Model.ClearSecret.ToString()" />
+                    }
+                </div>
+            </div>
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("bell")@L["Webhooks.Events"]</h2></div>
+                <div class="mat-card__body mat-form">
+                    <fieldset class="mat-fieldset mat-checks">
+                        <legend class="mat-sr-only">@L["Webhooks.Events"]</legend>
+                        <mg-field name="Push" kind="check" label="@L["Webhooks.Event.Push"]" value="@Model.Push.ToString()" hint="@L["Webhooks.Event.Push.Hint"]" />
+                        <mg-field name="IssueEvents" kind="check" label="@L["Webhooks.Event.Issues"]" value="@Model.IssueEvents.ToString()" hint="@L["Webhooks.Event.Issues.Hint"]" />
+                        <mg-field name="PullRequests" kind="check" label="@L["Webhooks.Event.Pulls"]" value="@Model.PullRequests.ToString()" hint="@L["Webhooks.Event.Pulls.Hint"]" />
+                        <mg-field name="Comments" kind="check" label="@L["Webhooks.Event.Comments"]" value="@Model.Comments.ToString()" hint="@L["Webhooks.Event.Comments.Hint"]" />
+                    </fieldset>
+                    <mg-field name="IsActive" kind="switch" label="@L["Common.Active"]" value="@Model.IsActive.ToString()" hint="@L["Webhooks.Active.Hint"]" />
+                </div>
+            </div>
+            <mg-buttons save="@L[Model.IsNew ? "Webhooks.Create" : "Common.Save"]" back="@r.Url/settings/hooks"
+                        delete-handler="@(Model.IsNew ? null : "Delete")" delete-label="@L["Webhooks.Delete"]" delete-confirm="@L["Webhooks.DeleteConfirm", title]">
+                @if (!Model.IsNew)
+                {
+                    <button type="submit" class="mat-btn mat-btn--secondary mg-btn-collapse" formnovalidate formaction="@ButtonRowTagHelper.HandlerUrl(HttpContext.Request, "Test")" aria-label="@L["Webhooks.Test"]" data-tip="@L["Webhooks.Test.Hint"]">@Ui.Icon("play")<span>@L["Webhooks.Test"]</span></button>
+                }
+            </mg-buttons>
+        </form>
+    </div>
+    <div class="mat-col-12 mat-col-lg-5">
+        <div class="mat-card">
+            <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("info")@L["Webhooks.HowTo"]</h2></div>
+            <div class="mat-card__body">
+                <p>@L["Webhooks.HowTo.Text"]</p>
+                <p class="mg-muted">@L["Webhooks.HowTo.Signature"]</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (existing is not null)
+{
+    <section class="mg-mt" id="deliveries" aria-labelledby="deliveries-title">
+        <h2 class="mat-h3" id="deliveries-title">@L["Webhooks.Deliveries"]</h2>
+        @if (Model.Deliveries.Count == 0)
+        {
+            <partial name="_Empty" model="@(new EmptyStateModel("activity", L["Webhooks.Deliveries.Empty"].Value, L["Webhooks.Deliveries.EmptyText"].Value, false))" />
+        }
+        else
+        {
+            <mg-table caption="@L["Webhooks.Deliveries"]">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Webhooks.Event"]</th>
+                        <th scope="col">@L["Webhooks.Result"]</th>
+                        <th scope="col" class="mat-num mat-hide-sm">@L["Webhooks.Duration"]</th>
+                        <th scope="col" class="mat-hide-sm">@L["Webhooks.Time"]</th>
+                        <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var d in Model.Deliveries)
+                    {
+                        var what = d.Action is null ? d.Event : $"{d.Event} · {d.Action}";
+                        <tr>
+                            <td data-label="@L["Webhooks.Event"]">
+                                <a class="mat-mono" href="@r.Url/settings/hooks/delivery?id=@d.Id">@what</a>
+                                @if (d.IsTest)
+                                {
+                                    <span class="mat-pill mat-pill--info">@L["Webhooks.TestPill"]</span>
+                                }
+                            </td>
+                            <td data-label="@L["Webhooks.Result"]"><partial name="Repo/_DeliveryState" model="@(((DeliveryState?)d.State, d.StatusCode))" /></td>
+                            <td data-label="@L["Webhooks.Duration"]" class="mat-num mat-mono mat-hide-sm">@(d.DurationMs is { } ms ? L["Webhooks.Ms", ms].Value : "–")</td>
+                            <td data-label="@L["Webhooks.Time"]" class="mat-mono mat-hide-sm">@Dates.Stamp(d.Delivered ?? d.Created, Model.Zone)</td>
+                            <td class="mat-table__cell-actions"><div class="mat-table__actions"><a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/settings/hooks/delivery?id=@d.Id" aria-label="@L["Common.OpenNamed", what]" data-tip="@L["Common.Open"]">@Ui.Icon("chevron-right")</a></div></td>
+                        </tr>
+                    }
+                </tbody>
+            </mg-table>
+        }
+    </section>
+}

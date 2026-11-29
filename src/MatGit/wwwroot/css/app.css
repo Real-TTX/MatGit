@@ -31,6 +31,11 @@
   font-family: var(--mat-mono); font-size: var(--mat-fs-xs); line-height: 1.55; white-space: pre; }
 .mg-flush { padding: 0; }
 .mg-digest { font-family: var(--mat-mono); font-size: var(--mat-fs-xs); overflow-wrap: anywhere; }
+/* a cell with a second line (the fingerprint of a key under its name): in the card of a phone the lines stay under each other */
+@media (max-width: 720px) {
+  .mat-table td.mg-lines { flex-wrap: wrap; }
+  .mat-table td.mg-lines > .mg-block-line { flex-basis: 100%; text-align: left; }
+}
 .mg-path { overflow-wrap: anywhere; }
 .mg-kv-tight dt { display: inline-flex; align-items: center; gap: var(--mat-space-1); }
 .mg-kv-tight dt .mat-icon { width: 14px; height: 14px; color: var(--mat-text-muted); }

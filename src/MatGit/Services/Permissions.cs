@@ -106,10 +106,10 @@ public static class Permissions
                               || db.OrganizationMembers.Any(m => m.OrganizationId == o.Id && m.UserId == userId));
     }
 
-    /// <summary>The owners the actor may create repositories for: themselves and the organizations where they may write.</summary>
+    /// <summary>The owners the actor may create repositories for: themselves and the organizations where they may write (none for a token that only reads).</summary>
     public static async Task<List<Owner>> RepositoryOwnersAsync(AppDbContext db, Actor actor, CancellationToken ct = default)
     {
-        if (actor.UserId is not { } userId)
+        if (actor.UserId is not { } userId || actor.ReadOnly)
         {
             return [];
         }

@@ -431,6 +431,144 @@ public sealed class AccessToken : Entity
     public DateTime? LastUsedDate { get; set; }
 }
 
+/// <summary>What a webhook is sent for; a webhook takes several (the names of the events are those of Gitea and GitHub).</summary>
+[Flags]
+public enum WebhookEvents
+{
+    None = 0,
+
+    /// <summary><c>push</c>: branches and tags pushed, created or deleted (also by a merge or a commit in the browser).</summary>
+    Push = 1,
+
+    /// <summary><c>issues</c>: an issue opened, edited, closed or reopened, its assignee or labels changed.</summary>
+    Issues = 2,
+
+    /// <summary><c>pull_request</c>: a pull request opened, edited, closed, reopened, merged, or its head pushed.</summary>
+    PullRequest = 4,
+
+    /// <summary><c>issue_comment</c>: a comment of an issue or a pull request written, changed or deleted.</summary>
+    IssueComment = 8,
+}
+
+/// <summary>Where a delivery of a webhook is.</summary>
+public enum DeliveryState
+{
+    /// <summary>Waiting in the queue.</summary>
+    Pending = 0,
+
+    /// <summary>Being sent right now.</summary>
+    Sending = 1,
+
+    /// <summary>The receiver answered with 2xx.</summary>
+    Succeeded = 2,
+
+    /// <summary>Another answer, no answer in time, or not allowed (an address of the local network).</summary>
+    Failed = 3,
+}
+
+/// <summary>
+/// A webhook of a repository: MatGit posts a JSON payload (the shapes of Gitea, close to GitHub) to <see cref="Url"/> for the events it takes, signed with HMAC-SHA256
+/// when it has a secret. The secret is kept protected with ASP.NET Core DataProtection (<see cref="SecretProtected"/>) and never shown again.
+/// </summary>
+public sealed class Webhook : Entity
+{
+    public long RepositoryId { get; set; }
+
+    public Repository? Repository { get; set; }
+
+    /// <summary>The http or https address the payload is posted to.</summary>
+    public string Url { get; set; } = string.Empty;
+
+    /// <summary>The secret of the signature, protected with DataProtection (only MatGit reads it back); null = the deliveries are not signed.</summary>
+    public string? SecretProtected { get; set; }
+
+    public WebhookEvents Events { get; set; } = WebhookEvents.Push;
+
+    /// <summary>An inactive webhook keeps its settings and sends nothing (but a test).</summary>
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>When the last delivery was sent, how it went and the HTTP status of its answer (the list of the webhooks shows them).</summary>
+    public DateTime? LastDeliveryDate { get; set; }
+
+    public DeliveryState? LastState { get; set; }
+
+    public int? LastStatusCode { get; set; }
+}
+
+/// <summary>
+/// One delivery of a webhook: the request as it was sent (event, address, headers, payload) and the answer (status, headers, the start of the body, the time it took).
+/// It is written before it is sent (so a restart loses nothing) and kept 30 days.
+/// </summary>
+public sealed class WebhookDelivery : Entity
+{
+    public long WebhookId { get; set; }
+
+    public Webhook? Webhook { get; set; }
+
+    /// <summary>The id of the delivery the receiver sees (<c>X-MatGit-Delivery</c>, <c>X-GitHub-Delivery</c>, <c>X-Gitea-Delivery</c>).</summary>
+    public Guid DeliveryId { get; set; } = Guid.NewGuid();
+
+    /// <summary><c>push</c>, <c>issues</c>, <c>pull_request</c>, <c>issue_comment</c> or <c>ping</c>.</summary>
+    public string Event { get; set; } = string.Empty;
+
+    /// <summary>What happened (<c>opened</c>, <c>closed</c>, <c>created</c> …); null for a push.</summary>
+    public string? Action { get; set; }
+
+    /// <summary>A test from the page of the webhook (sent also when it is inactive).</summary>
+    public bool IsTest { get; set; }
+
+    /// <summary>The address it was sent to.</summary>
+    public string Url { get; set; } = string.Empty;
+
+    public string RequestBody { get; set; } = string.Empty;
+
+    /// <summary>The headers as they were sent, one per line (<c>Name: value</c>).</summary>
+    public string? RequestHeaders { get; set; }
+
+    public DeliveryState State { get; set; } = DeliveryState.Pending;
+
+    public int? StatusCode { get; set; }
+
+    public string? ResponseHeaders { get; set; }
+
+    /// <summary>The start of the answer (at most 16 KB).</summary>
+    public string? ResponseBody { get; set; }
+
+    /// <summary>Why it failed without an answer: <c>timeout</c>, <c>local-network</c>, <c>interrupted</c> or the message of the connection.</summary>
+    public string? Error { get; set; }
+
+    public int? DurationMs { get; set; }
+
+    public DateTime? DeliveredDate { get; set; }
+}
+
+/// <summary>
+/// A public SSH key of a person: git over SSH signs in with it (<c>Services/SshKeys</c>). The key is kept as OpenSSH writes it (its type and the base64 of its
+/// blob); its <see cref="Fingerprint"/> (SHA-256, as <c>ssh-keygen -l</c> shows it) is unique, so a key belongs to one person.
+/// </summary>
+public sealed class SshKey : Entity
+{
+    public long UserId { get; set; }
+
+    public User? User { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary><c>ssh-ed25519</c>, <c>ecdsa-sha2-nistp256</c>, <c>ssh-rsa</c>, <c>sk-ssh-ed25519@openssh.com</c> …</summary>
+    public string KeyType { get; set; } = string.Empty;
+
+    /// <summary>The key itself: the base64 of its blob (the second part of a line of <c>authorized_keys</c>).</summary>
+    public string PublicKey { get; set; } = string.Empty;
+
+    /// <summary><c>SHA256:</c> and the base64 of the hash of the blob, without padding.</summary>
+    public string Fingerprint { get; set; } = string.Empty;
+
+    /// <summary>What git with this key may: read and write (as the person may), or only read.</summary>
+    public TokenScope Scope { get; set; } = TokenScope.Write;
+
+    public DateTime? LastUsedDate { get; set; }
+}
+
 /// <summary>What happened (pushed, created, opened, merged …): the feed of the overview and the log of the administration. Never a secret.</summary>
 public sealed class Activity : Entity
 {
@@ -463,6 +601,12 @@ public sealed class SystemSetting : Entity
     /// <summary>The public address (clone addresses, links in mails); empty = the address of the request.</summary>
     public string? PublicUrl { get; set; }
 
+    /// <summary>
+    /// The address an administrator last opened MatGit at while no public address is set. Work without a request of a browser (a push over SSH: its webhooks and
+    /// mails) takes it for its links. Only from administrators, since anybody can send another <c>Host</c>.
+    /// </summary>
+    public string? SeenUrl { get; set; }
+
     /// <summary>Only signed-in people see anything (public repositories too).</summary>
     public bool RequireSignIn { get; set; }
 
@@ -474,6 +618,9 @@ public sealed class SystemSetting : Entity
 
     /// <summary>An import may read from addresses in the local network (off: only addresses on the internet, so nobody reads the services next to MatGit).</summary>
     public bool ImportFromLocalNetwork { get; set; }
+
+    /// <summary>The port of SSH in the clone addresses, when people reach it at another one than MatGit listens on (22 behind a router); null = that one.</summary>
+    public int? SshPort { get; set; }
 
     public DateTime? LastMaintenanceDate { get; set; }
 }

@@ -98,6 +98,29 @@ public static class Repositories
         return access >= AccessLevel.Read ? View(found.Repo, found.Owner!, found.ForkOf, access) : null;
     }
 
+    /// <summary>The repositories of the ids that the actor may read, in the order of the ids (the API lists them with everything they have).</summary>
+    public static async Task<List<RepoView>> ViewsAsync(GitContext c, Actor actor, IReadOnlyList<long> ids, CancellationToken ct = default)
+    {
+        if (ids.Count == 0)
+        {
+            return [];
+        }
+
+        var rows = await c.Db.Repositories.AsNoTracking().Where(r => ids.Contains(r.Id))
+            .Select(r => new { Repo = r, r.Owner, ForkOf = r.ForkOf == null ? null : r.ForkOf.Owner!.Name + "/" + r.ForkOf.Name }).ToListAsync(ct);
+        var views = new Dictionary<long, RepoView>();
+        foreach (var row in rows)
+        {
+            var access = await Permissions.RepositoryAsync(c.Db, actor, row.Repo, row.Owner!, ct);
+            if (access >= AccessLevel.Read)
+            {
+                views[row.Repo.Id] = View(row.Repo, row.Owner!, row.ForkOf, access);
+            }
+        }
+
+        return ids.Where(views.ContainsKey).Select(id => views[id]).ToList();
+    }
+
     private static RepoView View(Repository r, Owner o, string? forkOf, AccessLevel access)
         => new(r.Id, o.Id, o.Name, o.Kind, r.Name, r.Description, r.Website, r.IsPrivate, r.IsArchived, r.DefaultBranch, r.IsEmpty, r.HasIssues, r.HasPullRequests,
             r.ForkOfId, forkOf, r.StarCount, r.ForkCount, r.OpenIssueCount, r.OpenPullCount, r.Size, r.CreateDate, r.UpdateDate, r.LastPushDate, access);
@@ -452,6 +475,7 @@ public static class Repositories
         await c.Db.Labels.Where(l => l.RepositoryId == id).ExecuteDeleteAsync(ct);
         await c.Db.Collaborators.Where(x => x.RepositoryId == id).ExecuteDeleteAsync(ct);
         await c.Db.Stars.Where(s => s.RepositoryId == id).ExecuteDeleteAsync(ct);
+        await c.Db.Webhooks.Where(h => h.RepositoryId == id).ExecuteDeleteAsync(ct);
         GitWriter.Remove(c.PathOf(id));
     }
 
