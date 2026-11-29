@@ -786,6 +786,10 @@ namespace MatGit.Data.Migrations
                     b.Property<bool>("RequireSignIn")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("SeenUrl")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<int?>("SshPort")
                         .HasColumnType("integer");
 

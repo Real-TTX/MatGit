@@ -36,7 +36,7 @@
   "System.UsersCreateOrgs": { "en": "Users create organizations", "de": "Benutzer legen Organisationen an" },
   "System.UsersCreateOrgs.Hint": { "en": "Off: only administrators create organizations.", "de": "Aus: nur Administratoren legen Organisationen an." },
   "System.PublicUrl": { "en": "Public address", "de": "Öffentliche Adresse" },
-  "System.PublicUrl.Hint": { "en": "For the clone addresses and the links in mails; empty: the address of the request.", "de": "Für die Clone-Adressen und die Links in Mails; leer: die Adresse des Aufrufs." },
+  "System.PublicUrl.Hint": { "en": "For the clone addresses and the links in mails and webhooks; empty: the address of the request (a push over SSH has none and takes the address an administrator last opened MatGit at).", "de": "Für die Clone-Adressen und die Links in Mails und Webhooks; leer: die Adresse des Aufrufs (ein Push über SSH hat keine und nimmt die, unter der zuletzt ein Admin MatGit geöffnet hat)." },
   "System.PublicUrl.Fixed": { "en": "Set by MAT_PUBLIC_URL (Mattiverse); it cannot be changed here.", "de": "Festgelegt durch MAT_PUBLIC_URL (Mattiverse); hier lässt sie sich nicht ändern." },
   "System.PublicUrl.Invalid": { "en": "Enter an http or https address, or leave it empty.", "de": "Gib eine http- oder https-Adresse ein oder lass das Feld leer." },
   "System.DefaultBranch": { "en": "Default branch of new repositories", "de": "Standard-Branch neuer Repositories" },

@@ -601,6 +601,12 @@ public sealed class SystemSetting : Entity
     /// <summary>The public address (clone addresses, links in mails); empty = the address of the request.</summary>
     public string? PublicUrl { get; set; }
 
+    /// <summary>
+    /// The address an administrator last opened MatGit at while no public address is set. Work without a request of a browser (a push over SSH: its webhooks and
+    /// mails) takes it for its links. Only from administrators, since anybody can send another <c>Host</c>.
+    /// </summary>
+    public string? SeenUrl { get; set; }
+
     /// <summary>Only signed-in people see anything (public repositories too).</summary>
     public bool RequireSignIn { get; set; }
 

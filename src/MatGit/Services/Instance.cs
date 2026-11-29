@@ -39,8 +39,44 @@ public static class Instance
     {
         var platform = http.RequestServices.GetRequiredService<MatPlatformSettings>();
         var stored = await SettingsStore.LoadAsync(db, http.RequestAborted);
-        return PublicUrlOf(stored, platform) ?? $"{http.Request.Scheme}://{http.Request.Host.Value}{http.Request.PathBase}";
+        return PublicUrlOf(stored, platform) ?? RequestUrl(http);
     }
+
+    /// <summary>
+    /// The address for work that has no request of a browser (a push over SSH: the helper calls on the loopback address): the public address, else the one an
+    /// administrator last opened MatGit at (<see cref="RememberUrlAsync"/>), else the one of the request. Never empty, so the links of webhooks and mails are absolute.
+    /// </summary>
+    public static async Task<string> BackgroundBaseUrlAsync(AppDbContext db, HttpContext http)
+    {
+        var platform = http.RequestServices.GetRequiredService<MatPlatformSettings>();
+        var stored = await SettingsStore.LoadAsync(db, http.RequestAborted);
+        return PublicUrlOf(stored, platform) ?? NormalizePublicUrl(stored.SeenUrl) ?? RequestUrl(http);
+    }
+
+    /// <summary>
+    /// Remembers the address of a page an administrator opens while no public address is set, for <see cref="BackgroundBaseUrlAsync"/>; written only when it
+    /// changes. Only administrators: the <c>Host</c> of anybody else's request must not decide the links everybody's webhooks carry.
+    /// </summary>
+    public static async Task RememberUrlAsync(AppDbContext db, HttpContext http, bool isAdmin)
+    {
+        if (!isAdmin || !HttpMethods.IsGet(http.Request.Method))
+        {
+            return;
+        }
+
+        var platform = http.RequestServices.GetRequiredService<MatPlatformSettings>();
+        var stored = await SettingsStore.LoadAsync(db, http.RequestAborted);
+        var seen = RequestUrl(http);
+        if (PublicUrlOf(stored, platform) is not null || stored.SeenUrl == seen || seen.Length > 300 || !IsPublicUrl(seen))
+        {
+            return;
+        }
+
+        stored.SeenUrl = seen;
+        await db.SaveChangesAsync(http.RequestAborted);
+    }
+
+    private static string RequestUrl(HttpContext http) => $"{http.Request.Scheme}://{http.Request.Host.Value}{http.Request.PathBase}".TrimEnd('/');
 
     public static async Task<bool> CanConnectAsync(AppDbContext db, CancellationToken ct = default)
     {

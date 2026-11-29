@@ -253,6 +253,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, Current
         {
             e.ToTable("SystemSetting");
             e.Property(x => x.PublicUrl).HasMaxLength(300);
+            e.Property(x => x.SeenUrl).HasMaxLength(300);
             e.Property(x => x.DefaultBranch).HasMaxLength(100);
         });
     }

@@ -146,13 +146,14 @@ public static class SshEndpoints
         return IPAddress.IsLoopback(local) && ssh.IsSecret(http.Request.Headers[SecretHeader].ToString());
     }
 
-    /// <summary>The context of the business layer; the links in mails take the public address (the request is the helper's, on the loopback address).</summary>
+    /// <summary>
+    /// The context of the business layer. The request is the helper's, on the loopback address, so the links of webhooks and mails take the public address, else the
+    /// one an administrator last opened MatGit at (<see cref="Instance.BackgroundBaseUrlAsync"/>).
+    /// </summary>
     private static async Task<GitContext> ContextAsync(HttpContext http, AppDbContext db)
     {
         var services = http.RequestServices;
-        var settings = await SettingsStore.LoadAsync(db, http.RequestAborted);
-        var publicUrl = Instance.PublicUrlOf(settings, services.GetRequiredService<MatPlatformSettings>()) ?? string.Empty;
-        return new GitContext(db, services.GetRequiredService<RepositoryStore>(), services.GetRequiredService<MailService>(), publicUrl,
+        return new GitContext(db, services.GetRequiredService<RepositoryStore>(), services.GetRequiredService<MailService>(), await Instance.BackgroundBaseUrlAsync(db, http),
             services.GetRequiredService<Hooks.WebhookQueue>(), await services.GetRequiredService<SshServer>().AddressAsync(db, http.RequestAborted));
     }
 

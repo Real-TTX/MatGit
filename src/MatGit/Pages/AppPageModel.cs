@@ -50,6 +50,7 @@ public abstract class AppPageModel : PageModel
         var services = HttpContext.RequestServices;
         _git = new GitContext(Db, services.GetRequiredService<RepositoryStore>(), services.GetRequiredService<MailService>(), await Instance.BaseUrlAsync(Db, HttpContext),
             services.GetRequiredService<WebhookQueue>(), await services.GetRequiredService<SshServer>().AddressAsync(Db, HttpContext.RequestAborted));
+        await Instance.RememberUrlAsync(Db, HttpContext, Me.IsAdmin);
         if (!Me.IsAuthenticated && GetType().GetCustomAttributes(typeof(AlwaysOpenAttribute), true).Length == 0
             && context.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any()
             && (await SettingsStore.LoadAsync(Db, HttpContext.RequestAborted)).RequireSignIn)

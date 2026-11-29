@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 using MatGit.Data;
 using MatGit.Services;
 using MatGit.Services.Git;
+using MatGit.Services.Hooks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
@@ -130,6 +132,13 @@ public sealed class GitSshTests : IAsyncLifetime
         await KeyAsync("stranger");
         var url = $"ssh://{Environment.UserName}@127.0.0.1:{_port}/ada/engine.git";
 
+        // a webhook for pushes (nobody listens at its address: what counts is the delivery MatGit writes)
+        var settings = await SettingsStore.LoadAsync(db);
+        settings.ImportFromLocalNetwork = true;
+        await db.SaveChangesAsync();
+        var (hook, hookErrors) = await Webhooks.SaveAsync(c, actor, repo!, null, new WebhookInput("http://127.0.0.1:9/hook", string.Empty, false, WebhookEvents.Push, true));
+        Assert.True(hook is not null, string.Join(", ", hookErrors.Select(e => e.Message)));
+
         // the key signs in, but there is no shell: a greeting
         var hello = await RunAsync("ssh", _work, null, [.. SshArgs("ada"), "-T", $"{Environment.UserName}@127.0.0.1"]);
         Assert.Contains("Hi ada!", hello.Error, StringComparison.Ordinal);
@@ -150,6 +159,17 @@ public sealed class GitSshTests : IAsyncLifetime
         Assert.NotNull(row.LastPushDate);
         Assert.Contains(await db.Activities.AsNoTracking().Where(a => a.RepositoryId == repo!.Id).Select(a => a.Action).ToListAsync(), a => a == "push");
         Assert.NotNull((await SshKeys.GetAsync(db, ada.Id, writeKey!.Id, CancellationToken.None))!.LastUsed);
+
+        // the push fired its webhook once, with absolute links although no public address is set (the address of the helper's call) and the SSH address
+        var delivery = Assert.Single(await db.WebhookDeliveries.AsNoTracking().Where(d => d.WebhookId == hook && d.Event == "push").ToListAsync());
+        using (var payload = JsonDocument.Parse(delivery.RequestBody))
+        {
+            Assert.Equal("refs/heads/main", payload.RootElement.GetProperty("ref").GetString());
+            var repository = payload.RootElement.GetProperty("repository");
+            Assert.Matches(@"^http://127\.0\.0\.1:\d+/ada/engine\.git$", repository.GetProperty("clone_url").GetString());
+            Assert.Matches(@"^http://127\.0\.0\.1:\d+/ada/engine$", repository.GetProperty("html_url").GetString());
+            Assert.Equal($"ssh://{Environment.UserName}@127.0.0.1:{_port}/ada/engine.git", repository.GetProperty("ssh_url").GetString());
+        }
 
         // the key that only reads clones (protocol version 2) and cannot push
         var clone = await GitAsync(_work, "ada-ci", "-c", "protocol.version=2", "clone", url, "copy");

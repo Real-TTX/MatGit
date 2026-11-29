@@ -120,7 +120,9 @@ Kestrel listens, with host keys made once in `/data/ssh` and an `sshd_config` wr
 web host is built), which asks `/internal/ssh/keys` and prints `restrict,command="… --ssh serve <dir> <key id>" <key>`. The forced command asks
 `/internal/ssh/serve` (the key's person, `Repositories.FindAsync`, `RepoView.CanWrite` for `git-receive-pack`, a key that only reads never pushes; the refs before
 a push are kept under a ticket), then runs git itself with the channel as its input and output (no pack passes through the app), and after a push calls
-`/internal/ssh/done` (`PushEvents.AfterChangeAsync`, like git over HTTP). `/internal/ssh/*` answers only on a loopback local address with the secret of this
+`/internal/ssh/done` (`PushEvents.AfterChangeAsync`, like git over HTTP). The helper's call has no address of a browser, so the links of its webhooks and mails take
+`Instance.BackgroundBaseUrlAsync`: the public address, else `SystemSetting.SeenUrl` (the address an administrator last opened a page at, `RememberUrlAsync`;
+never from anybody else, whose `Host` could be forged), else the loopback one. `/internal/ssh/*` answers only on a loopback local address with the secret of this
 start (`/data/ssh/helper.json`, 0600, new at every start); else 404. The price: a helper process per check (~0.2 s; sshd asks twice per key) and the SSH test
 runs only where sshd is. Development (`dotnet run`, the tests) has `Ssh:Enabled` false; `Ssh:Port`, `User`, `Helper`, `Daemon` are configuration for tests.
 

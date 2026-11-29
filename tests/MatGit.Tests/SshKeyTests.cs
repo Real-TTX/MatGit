@@ -4,7 +4,9 @@ using MatGit.Data;
 using MatGit.Localization;
 using MatGit.Services;
 using MatGit.Services.Git;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MatGit.Tests;
@@ -189,6 +191,43 @@ public sealed class SshKeyTests
 
         // while sshd does not run, ssh_url is empty (as Gitea answers with SSH off)
         Assert.Equal(string.Empty, new GitContext(null!, null!, BaseUrl: "https://git.example.com").SshUrlOf("ada/engine"));
+    }
+
+    [DbFact]
+    public async Task The_links_of_a_push_over_ssh_take_the_public_address_else_the_one_an_administrator_opened()
+    {
+        await using var t = await TestDatabase.CreateAsync();
+
+        // the helper calls on the loopback address: the last resort, still absolute
+        var helper = Request("127.0.0.1:7084");
+        Assert.Equal("http://127.0.0.1:7084", await Instance.BackgroundBaseUrlAsync(t.Db, helper));
+
+        // only an administrator's page decides it (anybody can send another Host), and only a GET
+        await Instance.RememberUrlAsync(t.Db, Request("evil.example"), isAdmin: false);
+        await Instance.RememberUrlAsync(t.Db, Request("evil.example", "POST", "https"), isAdmin: true);
+        Assert.Equal("http://127.0.0.1:7084", await Instance.BackgroundBaseUrlAsync(t.Db, helper));
+        await Instance.RememberUrlAsync(t.Db, Request("git.example.com", "GET", "https"), isAdmin: true);
+        Assert.Equal("https://git.example.com", await Instance.BackgroundBaseUrlAsync(t.Db, helper));
+
+        // the public address wins, and while it is set nothing else is remembered
+        var settings = await SettingsStore.LoadAsync(t.Db);
+        settings.PublicUrl = "https://code.example.org/";
+        await t.Db.SaveChangesAsync();
+        await Instance.RememberUrlAsync(t.Db, Request("other.example", "GET", "https"), isAdmin: true);
+        Assert.Equal("https://code.example.org", await Instance.BackgroundBaseUrlAsync(t.Db, helper));
+        Assert.Equal("https://git.example.com", (await SettingsStore.LoadAsync(t.Db)).SeenUrl);
+    }
+
+    private static DefaultHttpContext Request(string host, string method = "GET", string scheme = "http")
+    {
+        var http = new DefaultHttpContext
+        {
+            RequestServices = new ServiceCollection().AddSingleton(new MatPlatform.MatPlatformSettings { AppId = "matgit" }).BuildServiceProvider(),
+        };
+        http.Request.Scheme = scheme;
+        http.Request.Host = new HostString(host);
+        http.Request.Method = method;
+        return http;
     }
 
     [Fact]
