@@ -1,5 +1,6 @@
 using MatGit.Data;
 using MatGit.Services.Git;
+using MatGit.Services.Hooks;
 using Microsoft.EntityFrameworkCore;
 
 namespace MatGit.Services;
@@ -66,6 +67,9 @@ public static class PushEvents
         }
 
         await UpdatePullsAsync(c, actor, repo, changes, ct);
+
+        // the webhooks hear of every change of a branch or a tag (a merge in the browser too: CI builds the base)
+        await Webhooks.PushAsync(c, actor, repo.Id, changes, ct);
     }
 
     private static async Task UpdatePullsAsync(GitContext c, Actor actor, Repository repo, IReadOnlyList<RefChange> changes, CancellationToken ct)
@@ -80,6 +84,7 @@ public static class PushEvents
 
         // pull requests whose head is a branch that moved: fetch the head into their base, say so in the timeline
         var heads = await c.Db.PullRequests.Include(p => p.Issue).Where(p => p.HeadRepositoryId == repo.Id && names.Contains(p.HeadBranch) && !p.Issue!.IsClosed).ToListAsync(ct);
+        var synchronized = new List<(long RepositoryId, int Number)>();
         foreach (var pull in heads)
         {
             var change = moved[pull.HeadBranch];
@@ -94,15 +99,20 @@ public static class PushEvents
             pull.HeadCommit = change.After;
             c.Db.IssueComments.Add(new IssueComment { IssueId = pull.IssueId, AuthorId = actor.UserId, Kind = CommentKind.Pushed, Detail = $"{count}|{change.After}" });
             pull.Issue.UpdateDate = DateTime.UtcNow;
+            synchronized.Add((pull.Issue.RepositoryId, pull.Issue.Number));
         }
 
         await c.Db.SaveChangesAsync(ct);
+        foreach (var (baseId, number) in synchronized)
+        {
+            await Webhooks.IssueAsync(c, actor, baseId, number, "synchronized", ct);
+        }
 
         // pull requests into a branch that moved: merged when their head is part of the base now
         var bases = await c.Db.PullRequests.Include(p => p.Issue).Where(p => p.Issue!.RepositoryId == repo.Id && names.Contains(p.BaseBranch) && !p.Issue.IsClosed && !p.IsMerged)
             .ToListAsync(ct);
         var dir = c.PathOf(repo.Id);
-        var merged = false;
+        var merged = new List<int>();
         foreach (var pull in bases)
         {
             var head = await GitReader.ResolveAsync(dir, $"refs/pull/{pull.Issue!.Number}/head", ct);
@@ -120,13 +130,18 @@ public static class PushEvents
             pull.Issue.IsClosed = true;
             pull.Issue.ClosedDate = DateTime.UtcNow;
             c.Db.IssueComments.Add(new IssueComment { IssueId = pull.IssueId, AuthorId = actor.UserId, Kind = CommentKind.Merged, Detail = after });
-            merged = true;
+            merged.Add(pull.Issue.Number);
         }
 
         await c.Db.SaveChangesAsync(ct);
-        if (merged)
+        if (merged.Count > 0)
         {
             await IssueCounters.RefreshAsync(c.Db, repo.Id, ct);
+        }
+
+        foreach (var number in merged)
+        {
+            await Webhooks.IssueAsync(c, actor, repo.Id, number, "closed", ct);
         }
     }
 }

@@ -30,5 +30,8 @@ Public repositories of public owners can be read without an account (unless the 
 ## Interfaces
 
 - Git over HTTP under `/{owner}/{repo}.git` (`info/refs`, `git-upload-pack`, `git-receive-pack`).
+- `/api/v1`: a REST API modelled on the Gitea API (the person, repositories, branches, labels, issues with comments, pull requests), with an access token
+  (`Authorization: token mgt_…`); tools written for Gitea, such as `tea`, work with it.
+- Webhooks per repository (`push`, `issues`, `pull_request`, `issue_comment`): JSON in the shapes of Gitea, signed with HMAC-SHA256 (`X-MatGit-Signature-256`).
 - `/api`: the Mat platform contract (description, health, state, settings, actions, connections) for Mattiverse and other consumers.
 - Sign-in through MatIdentity (OpenID Connect) and mail through MatSMTP, both optional.

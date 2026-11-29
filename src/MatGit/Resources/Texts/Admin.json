@@ -41,8 +41,8 @@
   "System.PublicUrl.Invalid": { "en": "Enter an http or https address, or leave it empty.", "de": "Gib eine http- oder https-Adresse ein oder lass das Feld leer." },
   "System.DefaultBranch": { "en": "Default branch of new repositories", "de": "Standard-Branch neuer Repositories" },
   "System.DefaultBranch.Hint": { "en": "main is the usual one; a repository can change its own later.", "de": "main ist üblich; ein Repository kann seinen eigenen später ändern." },
-  "System.ImportLocal": { "en": "Import from the local network", "de": "Import aus dem lokalen Netz" },
-  "System.ImportLocal.Hint": { "en": "On: an import may read addresses in the local network too (another Git server next to MatGit). Off: only addresses on the internet.", "de": "An: ein Import darf auch Adressen im lokalen Netz lesen (ein anderer Git-Server neben MatGit). Aus: nur Adressen im Internet." },
+  "System.ImportLocal": { "en": "Imports and webhooks in the local network", "de": "Importe und Webhooks im lokalen Netz" },
+  "System.ImportLocal.Hint": { "en": "On: an import may read and a webhook may post to addresses in the local network too (another Git server or a CI next to MatGit). Off: only addresses on the internet.", "de": "An: ein Import darf auch Adressen im lokalen Netz lesen und ein Webhook an sie senden (ein anderer Git-Server oder eine CI neben MatGit). Aus: nur Adressen im Internet." },
   "System.CleanUp": { "en": "Clean up now", "de": "Jetzt aufräumen" },
   "System.CleanUp.Confirm": { "en": "Remove ended sessions and pack every repository now?", "de": "Beendete Sitzungen entfernen und jetzt alle Repositories packen?" },
   "System.CleanedUp": { "en": "Cleaned up: {0} sessions removed, {1} repositories packed.", "de": "Aufgeräumt: {0} Sitzungen entfernt, {1} Repositories gepackt." },
@@ -93,6 +93,7 @@
   "Activity.Action.org.delete": { "en": "Organization deleted", "de": "Organisation gelöscht" },
   "Activity.Action.org.member": { "en": "Member", "de": "Mitglied" },
   "Activity.Action.token": { "en": "Access token", "de": "Zugriffstoken" },
+  "Activity.Action.webhook": { "en": "Webhook", "de": "Webhook" },
   "Activity.Action.settings.system": { "en": "Settings of the system", "de": "Einstellungen des Systems" },
 
   "Connections.Title": { "en": "Connections", "de": "Verbindungen" },

@@ -1,0 +1,81 @@
+@page "/{owner}/{repo}/settings/hooks"
+@model MatGit.Pages.Repo.WebhooksModel
+@using MatGit.Services.Hooks
+@{
+    var r = Model.Repo;
+    ViewData["Title"] = $"{L["Webhooks.Title"].Value} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (L["Repos.Tab.Settings"].Value, r.Url + "/settings"), (L["Webhooks.Title"].Value, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+<partial name="Repo/_SettingsTabs" model="@((r, "hooks"))" />
+
+<div class="mat-list">
+    <partial name="_Toolbar" model="Model.Toolbar" />
+
+    @if (Model.Items.Count == 0)
+    {
+        var first = Model.Toolbar.Total == 0;
+        <partial name="_Empty" model="@(new EmptyStateModel("link", L[first ? "Webhooks.Empty" : "Lists.NoMatch"].Value, L[first ? "Webhooks.EmptyText" : "Lists.ChangeTools"].Value, first, r.Url + "/settings/hooks/edit", L["Webhooks.New"].Value, Model.Toolbar.UrlReset()))" />
+    }
+    else
+    {
+        <mg-table caption="@L["Webhooks.Title"]">
+            <thead>
+                <tr>
+                    <th scope="col">@L["Webhooks.Url"]</th>
+                    <th scope="col" class="mat-hide-sm">@L["Webhooks.Events"]</th>
+                    <th scope="col">@L["Webhooks.State"]</th>
+                    <th scope="col" class="mat-hide-md">@L["Webhooks.LastDelivery"]</th>
+                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var h in Model.Items)
+                {
+                    <tr>
+                        <td data-label="@L["Webhooks.Url"]">
+                            <a class="mg-name" href="@r.Url/settings/hooks/edit?id=@h.Id">@Ui.Icon("link")<span class="mat-mono">@Webhooks.Address(h.Url)</span></a>
+                            @if (h.HasSecret)
+                            {
+                                <small class="mg-block-line mg-muted">@Ui.Icon("lock")@L["Webhooks.Signed"]</small>
+                            }
+                        </td>
+                        <td data-label="@L["Webhooks.Events"]" class="mat-hide-sm">
+                            @foreach (var name in Webhooks.EventNames(h.Events))
+                            {
+                                <span class="mat-pill mat-pill--plain mat-mono">@name</span>
+                            }
+                        </td>
+                        <td data-label="@L["Webhooks.State"]"><span class="mat-pill @(h.IsActive ? "mat-pill--ok" : "mat-pill--plain")">@L[h.IsActive ? "Common.Active" : "Webhooks.Inactive"]</span></td>
+                        <td data-label="@L["Webhooks.LastDelivery"]" class="mat-hide-md">
+                            <partial name="Repo/_DeliveryState" model="@((h.LastState, h.LastStatusCode))" />
+                            @if (h.LastDelivery is { } last)
+                            {
+                                <small class="mg-block-line mat-mono mg-muted">@Dates.Stamp(last, Model.Zone)</small>
+                            }
+                        </td>
+                        <td class="mat-table__cell-actions"><div class="mat-table__actions"><a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/settings/hooks/edit?id=@h.Id" aria-label="@L["Common.EditNamed", Webhooks.Address(h.Url)]" data-tip="@L["Common.Edit"]">@Ui.Icon("chevron-right")</a></div></td>
+                    </tr>
+                }
+            </tbody>
+        </mg-table>
+    }
+
+    @if (Model.CanAdd)
+    {
+        <div class="mat-actions">
+            <a class="mat-btn mat-btn--primary" href="@r.Url/settings/hooks/edit">@Ui.Icon("plus")<span>@L["Webhooks.New"]</span></a>
+        </div>
+    }
+</div>
+
+<div class="mat-card mg-mt">
+    <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("info")@L["Webhooks.HowTo"]</h2></div>
+    <div class="mat-card__body">
+        <p>@L["Webhooks.HowTo.Text"]</p>
+        <p class="mg-muted">@L["Webhooks.HowTo.Signature"]</p>
+    </div>
+</div>

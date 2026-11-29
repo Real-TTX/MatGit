@@ -1,6 +1,7 @@
 using MatGit.Data;
 using MatGit.Localization;
 using MatGit.Services.Git;
+using MatGit.Services.Hooks;
 using Microsoft.EntityFrameworkCore;
 
 namespace MatGit.Services;
@@ -159,6 +160,7 @@ public static class PullRequests
         await GitWriter.UpdateRefAsync(c.PathOf(repo.Id), $"refs/pull/{issue.Number}/head", compare.HeadCommit, null, ct);
         await ActivityLog.AddAsync(c.Db, actor, "pull.open", repo.Id, $"{repo.FullName}#{issue.Number}", issue.Title, $"{repo.Url}/pulls/{issue.Number}", ct);
         await Notifications.IssueEventAsync(c, actor, repo, issue.Id, Text.T("Mail.PullOpened"), issue.Body, ct);
+        await Webhooks.IssueAsync(c, actor, repo, issue.Number, "opened", null, ct);
         return (issue.Number, []);
     }
 
@@ -366,6 +368,9 @@ public static class PullRequests
         await ActivityLog.AddAsync(c.Db, actor, "pull.merge", repo.Id, $"{repo.FullName}#{number}", pull.Issue.Title, $"{repo.Url}/pulls/{number}", ct);
         await PushEvents.AfterChangeAsync(c, actor, repo.Id, [new RefChange("refs/heads/" + pull.BaseBranch, baseCommit, result)], ct, fromMerge: true);
         await Notifications.IssueEventAsync(c, actor, repo, pull.Issue.Id, Text.T("Mail.Merged"), null, ct);
+
+        // a merge is "closed" with merged = true, as in Gitea and GitHub
+        await Webhooks.IssueAsync(c, actor, repo, number, "closed", null, ct);
 
         if (deleteBranch)
         {

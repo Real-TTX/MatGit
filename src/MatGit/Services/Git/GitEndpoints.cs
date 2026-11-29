@@ -31,7 +31,8 @@ public static class GitEndpoints
     {
         var services = http.RequestServices;
         var db = services.GetRequiredService<AppDbContext>();
-        var c = new GitContext(db, services.GetRequiredService<RepositoryStore>(), services.GetRequiredService<MailService>(), await Instance.BaseUrlAsync(db, http));
+        var c = new GitContext(db, services.GetRequiredService<RepositoryStore>(), services.GetRequiredService<MailService>(), await Instance.BaseUrlAsync(db, http),
+            services.GetRequiredService<Hooks.WebhookQueue>());
         var me = services.GetRequiredService<CurrentUser>();
         var actor = me.Actor;
         var tried = false;

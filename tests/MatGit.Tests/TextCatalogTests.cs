@@ -104,7 +104,7 @@ public sealed partial class TextCatalogTests
         => string.Join(',', PlaceholderRegex().Matches(text).Select(m => m.Value).Distinct().Order(StringComparer.Ordinal));
 
     // L["Key"], L["Key", ...], Text.T("Key"), t('Js.Key'), and the keys written as plain strings in a ternary (L[x ? "A.B" : "C.D"]): every quoted Area.Thing of the catalog's areas
-    [GeneratedRegex("""["'](?<key>(Common|Shell|Settings|Password|Admin|Account|About|Users|System|Lists|Landing|Errors|Connections|Activity|Data|Search|Overview|Tokens|Js|Repos|Code|Commits|Branches|Tags|Files|Refs|Diff|Issues|Pulls|Labels|Timeline|Mail|Feed|Owners|Orgs|Members|Collaborators|Access|Explore)\.[A-Za-z0-9.]+)["']""")]
+    [GeneratedRegex("""["'](?<key>(Common|Shell|Settings|Password|Admin|Account|About|Users|System|Lists|Landing|Errors|Connections|Activity|Data|Search|Overview|Tokens|Js|Repos|Code|Commits|Branches|Tags|Files|Refs|Diff|Issues|Pulls|Labels|Timeline|Mail|Feed|Owners|Orgs|Members|Collaborators|Access|Explore|Webhooks|Api)\.[A-Za-z0-9.]+)["']""")]
     private static partial Regex KeyRegex();
 
     // the quoted keys of the areas of the scripts: t('Drive.Close'), t(x ? 'Drive.Moved' : 'Drive.Copied')

@@ -1,6 +1,7 @@
 using MatGit.Data;
 using MatGit.Services;
 using MatGit.Services.Git;
+using MatGit.Services.Hooks;
 using MatGit.Services.Mail;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -47,7 +48,8 @@ public abstract class AppPageModel : PageModel
     public override async Task OnPageHandlerExecutionAsync(PageHandlerExecutingContext context, PageHandlerExecutionDelegate next)
     {
         var services = HttpContext.RequestServices;
-        _git = new GitContext(Db, services.GetRequiredService<RepositoryStore>(), services.GetRequiredService<MailService>(), await Instance.BaseUrlAsync(Db, HttpContext));
+        _git = new GitContext(Db, services.GetRequiredService<RepositoryStore>(), services.GetRequiredService<MailService>(), await Instance.BaseUrlAsync(Db, HttpContext),
+            services.GetRequiredService<WebhookQueue>());
         if (!Me.IsAuthenticated && GetType().GetCustomAttributes(typeof(AlwaysOpenAttribute), true).Length == 0
             && context.ActionDescriptor.EndpointMetadata.OfType<IAllowAnonymous>().Any()
             && (await SettingsStore.LoadAsync(Db, HttpContext.RequestAborted)).RequireSignIn)

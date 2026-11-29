@@ -10,7 +10,8 @@ talks to MatGit over the **smart HTTP protocol** (`/owner/repo.git/info/refs`, `
 or address and an access token `mgt_…`, or the password of a local account). The web shows the code (folders with the last commits, files highlighted on the
 server, Markdown, history, commits with diffs, branches, tags, archives), edits files in the browser, and has **issues** (labels, an assignee, a timeline),
 **pull requests** (from a branch or a fork, merged without a work tree: `git merge-tree --write-tree`, then `commit-tree` and `update-ref` with the old value),
-organizations with members and collaborators per repository.
+organizations with members and collaborators per repository. **Webhooks** per repository (push, issues, pull_request, issue_comment; JSON in the shapes of Gitea,
+signed with HMAC-SHA256, delivered in the background) and a **REST API** under `/api/v1` modelled on the Gitea API (so `tea` works) let CI systems and tools in.
 
 Part of the Mat family on **MatPlatform 2.4** (MatDesign `docs/PLATFORM.md`): MatGit **consumes** `identity.oidc` (MatIdentity) and `mail.smtp` (MatSMTP), both
 optional, provides nothing yet, and **contributes** the launcher Git (quick actions New repository, Explore, My issues, Access tokens) and two admin widgets.
@@ -27,11 +28,17 @@ with "du"). Accent: rust `#9c3d12` (white text 6.8:1; dark mode links `#f0936b`)
 - **Tests:** `dotnet test`. `GitTests`/`RenderingTests` run against real git in temporary folders (no database): commits without a work tree, trees, history,
   last commits of a folder, diffs, merges, names, Markdown safety, the highlighter. The database tests run when `MATGIT_TEST_DB` is set (an administrator connection
   string, e.g. `Host=localhost;Port=7086;Username=matgit;Password=matgit;Database=postgres` while the local stack runs); each creates, migrates and drops a database.
-  `RepositoryTests` (who sees what, organizations, a change on a new branch → pull request → merge, issues, forks), `AccountTests`, `PlatformTests`, and
-  `GitHttpTests` (MatGit on a real Kestrel port and the real git client: clone, push with a token, a read-only token refused, a private repository for nobody else).
+  `RepositoryTests` (who sees what, organizations, a change on a new branch → pull request → merge, issues, forks), `AccountTests`, `PlatformTests`,
+  `GitHttpTests` (MatGit on a real Kestrel port and the real git client: clone, push with a token, a read-only token refused, a private repository for nobody else),
+  `WebhookTests` (the signature and headers without a database; the payloads of a push, an issue, a comment, a pull request and its merge; the queue posting to a
+  real receiver on 127.0.0.1, signed, a 500 kept, the local network refused when System forbids it; 30 days) and `ApiTests` (the whole app through
+  `WebApplicationFactory`: tokens, Bearer, Basic, a read-only token, repositories, branches, issues, comments, PATCH of the state, pull requests, 404 for others).
   `TextCatalogTests` check every text key in English and German; `MarkupTests` that every form that posts carries the anti-forgery token and every icon is in a sprite.
 - **Run / test the app: always rebuild the container** (`./scripts/redeploy.ps1`, `-Clean` for empty volumes). CSS, JS and cshtml are baked into the image.
 - **Real tests with git** against the local stack: `git clone http://<user>:<token>@localhost:7084/<user>/<repo>.git`, push a branch, open a pull request, merge.
+- **Webhooks end to end:** a receiver on the machine (a few lines of Node that log `X-MatGit-Event` and check the signature), System → "Imports and webhooks in the
+  local network" on, a webhook to `http://127.0.0.1:<port>/…` with a secret; push, open and comment issues, merge a pull request, watch the deliveries.
+  Two MatGit instances on `localhost` (different ports) share their cookies: use `127.0.0.1` for the second one.
 - **Test account (always):** `admin@example.com` / `Start12345`, user name `demo` (`admin` is a reserved name) – the first account of a fresh stack (it becomes the administrator).
 - **Real UI tests are end to end in a browser** (Playwright with the installed Edge, `channel: 'msedge'`): every page, a phone (390 px), dark mode. The
   screenshots of `docs/images` come from such a run against generic demo data (never real data).
@@ -46,16 +53,23 @@ with "du"). Accent: rust `#9c3d12` (white text 6.8:1; dark mode links `#f0936b`)
 
 ```
 src/MatGit
-  Program.cs                 composition root: services, cookie auth (+ MatIdentity), page routes (/owner/repo/src/**, /new/**, /pulls), git endpoints, platform
+  Program.cs                 composition root: services, cookie auth (+ MatIdentity), page routes (/owner/repo/src/**, /new/**, /pulls), git endpoints, /api/v1,
+                             platform, the queues (MailService, WebhookQueue)
   Infrastructure.cs          HealthCheck (--healthcheck), Database.MigrateWithRetry, SecurityHeaders (CSP), MaintenanceService (every 6 hours: Instance.CleanUpAsync)
   Data/                      Entities.cs (User, UserSession, Owner, OrganizationMember, Repository, Collaborator, Star, Issue, PullRequest, IssueComment, Label,
-                             IssueLabel, AccessToken, Activity, SystemSetting), AppDbContext.cs, Migrations/
+                             IssueLabel, AccessToken, Webhook, WebhookDelivery, Activity, SystemSetting), AppDbContext.cs, Migrations/
   Services/Git/              the machinery: GitCli (runs git: list arguments, an empty global config, no prompt, safe.directory), GitReader (refs, trees, blobs, log,
                              last commits of a folder in one walk, diffs, merge-base), GitWriter (init, commits through a temporary index, commit-tree, update-ref with
                              the old value, merge-tree, clone, import over http(s) only, fetch), DiffParser, GitNames (owner, repository, ref names, paths),
                              GitProtocol (smart HTTP), GitAuth (HTTP Basic: token or password, cached a minute), GitEndpoints (git, raw, archive, /live/suggest,
                              /live/people), RepositoryStore (where the repositories are), AccessTokens, ActivityLog
-  Services/                  THE business layer, static classes taking a GitContext (db, store, mail, public address) and an Actor: Permissions (THE check),
+  Services/Hooks/            Webhooks (THE business layer of the webhooks: manage, test, redeliver; fired by PushEvents, Issues, PullRequests; DeliverAsync signs and
+                             posts one delivery), WebhookPayloads (push, issues, pull_request, issue_comment, ping), WebhookQueue (the background service: a queue
+                             of delivery ids, 4 workers, a sweep every 2 minutes, DataProtection of the secrets, two HTTP clients: one that never connects to the
+                             local network, checked per connection)
+  Services/Api/              ApiEndpoints (/api/v1: who calls, the routes, paging with X-Total-Count and Link), ApiShapes (records of the business layer → the shapes
+                             of Gitea, shared by the API and the payloads), ApiModels (the records of those shapes, snake_case)
+  Services/                  THE business layer, static classes taking a GitContext (db, store, mail, public address, webhook queue) and an Actor: Permissions (THE check),
                              Owners, Accounts, ExternalSignIn, AccountData (GDPR), Profiles, UserAdmin, Organizations (+ People), Repositories, Collaborators,
                              CodeBrowser, FileEditor, Issues, Labels, PullRequests, PushEvents (after every change of refs), Notifications (mails), IssueCounters,
                              Dashboard, Instance (settings, numbers, housekeeping); MarkdownRenderer, Highlighter, ActivityText; MenuService (the shell), Ui, Dates (+ Ago),
@@ -66,13 +80,14 @@ src/MatGit
   Pages/                     AppPageModel (+ RepoPageModel: the repository of the address, 404 without read access), Index, Overview, About, Error,
                              Explore (repositories, people, organizations), Profile (/{owner}), MyRepos (/Repositories, New), MyIssues (/Issues), Orgs (/Organizations,
                              Edit, Members), Repo (Code, Commits, Commit, Branches, Tags, Find, FileEdit, Issues (+ pulls), IssueNew, Issue, IssueEdit, CommentEdit,
-                             Pull, Compare, Labels, LabelEdit, Settings, Collaborators, Fork; partials _RepoHead, _RefDialog, _CommitList, _Diff, _IssueTable,
-                             _Timeline, _CommentForm, _IssueSide, _IssueTitle, _About, _SettingsTabs), Account (Login, Register, profile, Password, Tokens, Data, Logout),
+                             Pull, Compare, Labels, LabelEdit, Settings, Collaborators, Webhooks, WebhookEdit, WebhookDelivery, Fork; partials _RepoHead, _RefDialog,
+                             _CommitList, _Diff, _IssueTable, _Timeline, _CommentForm, _IssueSide, _IssueTitle, _About, _SettingsTabs, _DeliveryState),
+                             Account (Login, Register, profile, Password, Tokens, Data, Logout),
                              Admin (Users, Organizations, Repositories, Connections, Activity, System), Shared (_Layout, _Menu, _Toolbar, _Pager, _Empty, _Feed,
                              _RepoTable, _MemberTable, _Commands …)
   wwwroot/                   css/app.css (accent + mg-*: code, diff, Markdown, timeline), js (offline, pwa, repo, zone), sw.js (shell cache, the read pages
                              network-first with a copy; git, raw and archives never touched), manifest, robots.txt, llms.txt
-tests/MatGit.Tests           unit + git + database + git-over-HTTP tests
+tests/MatGit.Tests           unit + git + database + git-over-HTTP + webhook + API tests
 ```
 
 ## Conventions
@@ -91,10 +106,27 @@ owner or repository frees its name (filtered unique indexes). A `Token` (uuid) w
 collaborators theirs, everybody Read on a public repository of a public owner; a read-only token never more than Read); what may not be seen answers 404 (git: 401
 without credentials, so git asks for them). The business layer checks again what the page checked (`RepoView.CanWrite`, `CanAdmin`). Markdown has no HTML of
 its author and only safe links; raw files are served with a sandboxing CSP and `nosniff`. Access tokens are kept as SHA-256 only and shown once.
+A read-only token never changes anything: `Issues.CanOpen` and `Permissions.RepositoryOwnersAsync` refuse it, and the API refuses every change with it (403).
+
+**Webhooks**: a change of the business layer fires them after it is saved (`Webhooks.PushAsync`, `IssueAsync`, `CommentAsync`); firing never throws into the
+caller (a failure is logged by the queue). One `WebhookDelivery` per webhook is written first, then its id is queued (`GitContext.Hooks`; null in tests that do not
+deliver: the row waits). The queue claims a delivery (Pending → Sending) before it posts it, so it never goes out twice; what was Sending at a start failed
+("interrupted"), what waits more than a day failed ("expired"); deliveries are deleted after 30 days. Payloads are made for nobody in particular (no address of a
+person, `Actor.Anonymous` as the viewer). Headers: `X-MatGit-*` plus the same under GitHub's and Gitea's names; the signature is the hex HMAC-SHA256 of the body.
+The secret is protected with DataProtection (`WebhookQueue.Protect`), never shown again; the address goes to the log without its query. A webhook never posts to
+the local network unless System → `ImportFromLocalNetwork` allows it (the same switch as imports): checked on save and on every connection (`ConnectCallback`); no
+redirects, no proxy, 10 seconds.
+
+**API (`/api/v1`)**: the paths, parameters and JSON of the Gitea API (1.22; `/version` answers `1.22.0+matgit-<version>`), snake_case (`ApiShapes.Json`). Who
+calls: `token mgt_…`, `Bearer mgt_…`, HTTP Basic (as git), or the signed-in browser for GET only (a change needs a token: no CSRF). Every endpoint goes through
+the business layer (a `RepoView` of `Repositories.FindAsync` is the proof of read access): not readable 404, readable but not allowed 403, invalid 422 with the
+messages of the business layer. A handler that takes only `HttpContext` is wrapped with `Typed(...)` (else ASP.NET takes it for a `RequestDelegate` and drops
+its answer). `/api` itself (without `v1`) belongs to MatPlatform.
 
 **UI (MatDesign rules)**: CRUD = list page (toolbar above, table, pager under it, actions left below) + separate edit page (Save, Back, other buttons, space,
 Delete; FORM-09: no danger zone). A repository has **tabs** (Code, Issues, Pull requests, Commits, Branches, Tags, Settings), its settings (General,
-Collaborators), a pull request (Conversation, Commits, Files changed). Actions of a repository are under its content (the card About: Star, Fork), never in the
+Collaborators, Webhooks: the edit page of a webhook is Save, Back, Test, space, Delete, with its recent deliveries under it), a pull request (Conversation,
+Commits, Files changed). Actions of a repository are under its content (the card About: Star, Fork), never in the
 page head. Every `td` has `data-label`. A form that posts with an `action` carries `asp-antiforgery="true"`. The version at the foot of the menu links to `/About`.
 The code view, the diff and Markdown are the special UI of the app (`mg-code`, `mg-diff`, `mg-markdown`), coloured only with tokens of the toolkit.
 

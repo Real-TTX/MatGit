@@ -98,9 +98,10 @@ public sealed class MatGitPlatform(IServiceScopeFactory scopes, MatPlatformSetti
             Hint = T("Festgelegt durch MAT_PUBLIC_URL (Mattiverse); hier lässt sie sich nicht ändern.", "Set by MAT_PUBLIC_URL (Mattiverse); it cannot be changed here."),
         });
         o.Field(new MatField("defaultBranch", T("Standard-Branch neuer Repositories", "Default branch of new repositories"), "text") { Max = 100 });
-        o.Field(new MatField("importFromLocalNetwork", T("Import aus dem lokalen Netz", "Import from the local network"), "bool")
+        o.Field(new MatField("importFromLocalNetwork", T("Importe und Webhooks im lokalen Netz", "Imports and webhooks in the local network"), "bool")
         {
-            Hint = T("An: ein Import darf auch Adressen im lokalen Netz lesen.", "On: an import may also read addresses in the local network."),
+            Hint = T("An: ein Import darf auch Adressen im lokalen Netz lesen, ein Webhook an sie senden.",
+                "On: an import may also read, and a webhook post to, addresses in the local network."),
         });
 
         o.LinkAction("openApp", T("Öffnen", "Open"), "external", "/Overview");

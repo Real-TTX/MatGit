@@ -99,7 +99,8 @@ public sealed class MaintenanceService(IServiceScopeFactory scopes, ILogger<Main
                     using var scope = scopes.CreateScope();
                     var services = scope.ServiceProvider;
                     var result = await Instance.CleanUpAsync(new GitContext(services.GetRequiredService<AppDbContext>(), services.GetRequiredService<RepositoryStore>()), stoppingToken);
-                    logger.LogInformation("Housekeeping: {Sessions} old sessions removed, {Repositories} repositories maintained.", result.Sessions, result.Repositories);
+                    logger.LogInformation("Housekeeping: {Sessions} old sessions and {Deliveries} old deliveries of webhooks removed, {Repositories} repositories maintained.",
+                        result.Sessions, result.Deliveries, result.Repositories);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {

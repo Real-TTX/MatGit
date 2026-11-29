@@ -18,7 +18,7 @@ public sealed record SystemSettings(bool RegistrationOpen, string? PublicUrl, bo
     bool ImportFromLocalNetwork, DateTime? LastMaintenance);
 
 /// <summary>What the housekeeping did.</summary>
-public sealed record CleanUpResult(int Sessions, int Repositories);
+public sealed record CleanUpResult(int Sessions, int Repositories, int Deliveries = 0);
 
 /// <summary>A change of the settings of the system: <c>null</c> leaves a value as it is.</summary>
 public sealed record SettingsChange(bool? RegistrationOpen = null, string? PublicUrl = null, bool? RequireSignIn = null, bool? UsersCreateOrganizations = null,
@@ -165,11 +165,15 @@ public static class Instance
 
     public static bool IsPublicUrl(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https";
 
-    /// <summary>The housekeeping: ended sessions go, git packs every repository when it is time and its size is measured again, folders of unfinished work go.</summary>
+    /// <summary>
+    /// The housekeeping: ended sessions go, deliveries of webhooks older than 30 days go, git packs every repository when it is time and its size is measured again,
+    /// folders of unfinished work go.
+    /// </summary>
     public static async Task<CleanUpResult> CleanUpAsync(GitContext c, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
         var sessions = await c.Db.Sessions.Where(s => s.IsRevoked || s.ExpiresDate < now.AddDays(-1)).ExecuteDeleteAsync(ct);
+        var deliveries = await Hooks.Webhooks.CleanUpAsync(c.Db, now, ct);
         var ids = await c.Db.Repositories.Select(r => r.Id).ToListAsync(ct);
         foreach (var id in ids)
         {
@@ -190,6 +194,6 @@ public static class Instance
         }
 
         await c.Db.SystemSettings.Where(s => s.Id == 1).ExecuteUpdateAsync(s => s.SetProperty(x => x.LastMaintenanceDate, now), ct);
-        return new CleanUpResult(sessions, ids.Count);
+        return new CleanUpResult(sessions, ids.Count, deliveries);
     }
 }
