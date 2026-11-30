@@ -24,7 +24,8 @@
                     <div class="mat-card__body mat-form">
                         <mg-field name="DefaultBranch" label="@L["System.DefaultBranch"]" value="@Model.DefaultBranch" mono maxlength="100" hint="@L["System.DefaultBranch.Hint"]" />
                         <mg-field name="ImportFromLocalNetwork" kind="switch" label="@L["System.ImportLocal"]" value="@Model.ImportFromLocalNetwork.ToString()" hint="@L["System.ImportLocal.Hint"]" />
-                        <mg-field name="SshPort" kind="number" label="@L["System.SshPort"]" value="@Model.SshPort" min="1" max="65535" mono optional inputmode="numeric" placeholder="@Model.Ssh.Port.ToString()" hint="@L["System.SshPort.Hint", Model.Ssh.Port]" />
+                        <mg-field name="SshPort" kind="number" label="@L["System.SshPort"]" value="@Model.SshPort" min="1" max="65535" mono optional disabled="@Model.SshPortFixed" inputmode="numeric" placeholder="@Model.Ssh.Port.ToString()"
+                                  hint="@(Model.SshPortFixed ? L["System.SshPort.Fixed"].Value : L["System.SshPort.Hint", Model.Ssh.Port].Value)" />
                     </div>
                 </div>
             }

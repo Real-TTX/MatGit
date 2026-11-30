@@ -12,7 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace MatGit.Tests;
 
-/// <summary>The description of MatGit for the platform (contract 2): valid, what it consumes, its launcher, quick actions and widgets, the public address fixed by MAT_PUBLIC_URL.</summary>
+/// <summary>The description of MatGit for the platform (contract 2): valid, what it consumes, its launcher, quick actions and widgets, the public address fixed by MAT_PUBLIC_URL, the SSH port by Ssh__PublicPort.</summary>
 public sealed class PlatformTests
 {
     private static readonly string Web = Path.Combine(Root(), "src", "MatGit", "wwwroot");
@@ -25,6 +25,7 @@ public sealed class PlatformTests
         var sprite = MatPlatformValidator.ReadSprite(Path.Combine(Web, "matui", "matui-icons.svg"));
         Assert.Empty(MatPlatformValidator.Validate(MatPlatformBuilder.Build(MatGitPlatform.Describe, language), sprite));
         Assert.Empty(MatPlatformValidator.Validate(MatPlatformBuilder.Build(o => MatGitPlatform.Describe(o, "https://git.example.com"), language), sprite));
+        Assert.Empty(MatPlatformValidator.Validate(MatPlatformBuilder.Build(o => MatGitPlatform.Describe(o, "https://git.example.com", 7122), language), sprite));
     }
 
     [Fact]
@@ -59,6 +60,16 @@ public sealed class PlatformTests
         Assert.Contains("MAT_PUBLIC_URL", field.Hint, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Ssh_PublicPort_fixes_the_ssh_port()
+    {
+        Assert.Null(MatPlatformBuilder.Build(MatGitPlatform.Describe, "en").Configure.Single(f => f.Key == "sshPort").Fixed);
+        Assert.Null(MatPlatformBuilder.Build(o => MatGitPlatform.Describe(o, "https://git.example.com"), "en").Configure.Single(f => f.Key == "sshPort").Fixed);
+        var field = MatPlatformBuilder.Build(o => MatGitPlatform.Describe(o, null, 7122), "de").Configure.Single(f => f.Key == "sshPort");
+        Assert.True(field.Fixed);
+        Assert.Contains("Ssh__PublicPort", field.Hint, StringComparison.Ordinal);
+    }
+
     internal static string Root()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -71,7 +82,7 @@ public sealed class PlatformTests
     }
 }
 
-/// <summary>MatGit in memory with the variables of a broker: the platform endpoints, the fixed public address, the health.</summary>
+/// <summary>MatGit in memory with the variables of a broker: the platform endpoints, the fixed public address and SSH port, the health.</summary>
 public sealed class PlatformAppTests : IAsyncLifetime
 {
     private const string ApiKey = "test-api-key-0123456789";
@@ -96,6 +107,7 @@ public sealed class PlatformAppTests : IAsyncLifetime
             web.UseSetting("Logging:LogLevel:Default", "Warning");
             web.UseSetting("MAT_API_KEY", ApiKey);
             web.UseSetting("MAT_PUBLIC_URL", "https://git.example.com/");
+            web.UseSetting("Ssh:PublicPort", "7122");
         });
     }
 
@@ -126,7 +138,7 @@ public sealed class PlatformAppTests : IAsyncLifetime
     }
 
     [DbFact]
-    public async Task The_variables_of_a_broker_fix_the_public_address()
+    public async Task The_variables_of_a_broker_fix_the_public_address_and_the_ssh_port()
     {
         using var api = Api();
         var definition = await api.GetFromJsonAsync<JsonElement>("/api");
@@ -134,11 +146,17 @@ public sealed class PlatformAppTests : IAsyncLifetime
         Assert.Equal("git", definition.GetProperty("contributes").GetProperty("launchers")[0].GetProperty("id").GetString());
         var publicUrl = definition.GetProperty("configure").EnumerateArray().Single(f => f.GetProperty("key").GetString() == "publicUrl");
         Assert.True(publicUrl.GetProperty("fixed").GetBoolean());
+        var sshPort = definition.GetProperty("configure").EnumerateArray().Single(f => f.GetProperty("key").GetString() == "sshPort");
+        Assert.True(sshPort.GetProperty("fixed").GetBoolean());
 
         var values = (await api.GetFromJsonAsync<JsonElement>("/api/configure")).GetProperty("values");
         Assert.Equal("https://git.example.com", values.GetProperty("publicUrl").GetString());
+        Assert.Equal(7122, values.GetProperty("sshPort").GetInt32());
         var refused = await api.PutAsync("/api/configure", new StringContent("""{"values":{"publicUrl":"https://other.example.com"}}""", Encoding.UTF8, "application/json"));
         Assert.Equal(HttpStatusCode.BadRequest, refused.StatusCode);
+        var port = await api.PutAsync("/api/configure", new StringContent("""{"values":{"sshPort":22}}""", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, port.StatusCode);
+        Assert.True((await port.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("errors").TryGetProperty("sshPort", out _));
         var changed = await api.PutAsync("/api/configure", new StringContent("""{"values":{"defaultBranch":"trunk"}}""", Encoding.UTF8, "application/json"));
         Assert.True(changed.IsSuccessStatusCode, await changed.Content.ReadAsStringAsync());
         Assert.Equal("trunk", (await api.GetFromJsonAsync<JsonElement>("/api/configure")).GetProperty("values").GetProperty("defaultBranch").GetString());

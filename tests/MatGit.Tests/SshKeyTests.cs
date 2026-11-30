@@ -6,6 +6,7 @@ using MatGit.Services;
 using MatGit.Services.Git;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -13,7 +14,8 @@ namespace MatGit.Tests;
 
 /// <summary>
 /// SSH keys: the parser (the formats of OpenSSH and RFC 4716, the fingerprints as <c>ssh-keygen -l</c> shows them, what it refuses), the commands git sends over
-/// SSH, the addresses and the configuration of sshd; with a database the keys of the people (add, the same key twice, rename, delete, who signs in).
+/// SSH, the addresses, the port a broker sets for them (<c>Ssh:PublicPort</c>) and the configuration of sshd; with a database the keys of the people (add, the same
+/// key twice, rename, delete, who signs in) and the port of the configuration over the one of System.
 /// </summary>
 public sealed class SshKeyTests
 {
@@ -180,6 +182,76 @@ public sealed class SshKeyTests
         Assert.Equal("http://127.0.0.1:5000", SshServer.InternalUrl(["http://localhost:5000"]));
         Assert.Null(SshServer.InternalUrl(["http://10.0.0.5:7084"]));
         Assert.Null(SshServer.InternalUrl([]));
+    }
+
+    [Theory]
+    [InlineData("7122", 7122)]
+    [InlineData(" 22 ", 22)]
+    [InlineData("1", 1)]
+    [InlineData("65535", 65535)]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("   ", null)]
+    [InlineData("0", null)]
+    [InlineData("65536", null)]
+    [InlineData("-22", null)]
+    [InlineData("+22", null)]
+    [InlineData("22.0", null)]
+    [InlineData("2 2", null)]
+    [InlineData("ssh", null)]
+    public void The_port_a_broker_sets_for_the_clone_addresses(string? text, int? port)
+    {
+        var options = new SshOptions { PublicPort = text };
+        Assert.Equal(port, options.FixedPublicPort);
+
+        // empty is not set; anything else that is no port is ignored with a warning at the start
+        Assert.Equal(port is null && !string.IsNullOrWhiteSpace(text), options.PublicPortIsInvalid);
+    }
+
+    [Fact]
+    public void Ssh_PublicPort_is_read_from_the_configuration_and_a_wrong_value_does_not_stop_the_start()
+    {
+        static SshOptions Bind(string value) => new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Ssh:PublicPort"] = value }).Build()
+            .GetSection("Ssh").Get<SshOptions>()!;
+
+        Assert.Equal(7122, Bind("7122").FixedPublicPort);
+        Assert.Null(Bind(string.Empty).FixedPublicPort);
+        var wrong = Bind("seven");
+        Assert.Null(wrong.FixedPublicPort);
+        Assert.True(wrong.PublicPortIsInvalid);
+    }
+
+    [DbFact]
+    public async Task The_port_of_the_configuration_wins_over_the_one_of_System()
+    {
+        await using var t = await TestDatabase.CreateAsync();
+        var platform = new MatPlatform.MatPlatformSettings { AppId = "matgit" };
+        var admin = Actor.System("test");
+        var plain = new SshServer("/data/ssh", new SshOptions(), null!, null!, NullLogger<SshServer>.Instance);
+        var broker = new SshServer("/data/ssh", new SshOptions { PublicPort = "7122" }, null!, null!, NullLogger<SshServer>.Instance);
+        var empty = new SshServer("/data/ssh", new SshOptions { PublicPort = "" }, null!, null!, NullLogger<SshServer>.Instance);
+        Assert.Null(plain.FixedPublicPort);
+        Assert.Equal(7122, broker.FixedPublicPort);
+
+        // nothing set: the port sshd listens on; then the one of System; the configuration wins over both
+        Assert.Equal(7022, await plain.PublicPortAsync(t.Db, CancellationToken.None));
+        Assert.Null(await Instance.SaveSettingsAsync(t.Db, platform, plain.FixedPublicPort, admin, new SettingsChange(SshPort: 22)));
+        Assert.Equal(22, await plain.PublicPortAsync(t.Db, CancellationToken.None));
+        Assert.Equal(22, await empty.PublicPortAsync(t.Db, CancellationToken.None));
+        Assert.Equal(7122, await broker.PublicPortAsync(t.Db, CancellationToken.None));
+
+        // while it is set, System shows it as fixed, and a change (also a wrong one) leaves the stored port as it is
+        var fixedPort = await Instance.SettingsAsync(t.Db, platform, broker.FixedPublicPort);
+        Assert.Equal((7122, true), (fixedPort.SshPort, fixedPort.SshPortFixed));
+        Assert.Null(await Instance.SaveSettingsAsync(t.Db, platform, broker.FixedPublicPort, admin, new SettingsChange(SshPort: 0)));
+        Assert.Null(await Instance.SaveSettingsAsync(t.Db, platform, broker.FixedPublicPort, admin, new SettingsChange(SshPort: 70000, DefaultBranch: "trunk")));
+        t.Db.ChangeTracker.Clear();
+        var stored = await Instance.SettingsAsync(t.Db, platform, null);
+        Assert.Equal((22, false, "trunk"), (stored.SshPort, stored.SshPortFixed, stored.DefaultBranch));
+
+        // without it a wrong port is refused as before
+        Assert.Equal("SshPort", (await Instance.SaveSettingsAsync(t.Db, platform, null, admin, new SettingsChange(SshPort: 70000)))?.Field);
     }
 
     [Fact]

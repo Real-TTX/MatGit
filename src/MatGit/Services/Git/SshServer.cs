@@ -26,6 +26,25 @@ public sealed class SshOptions
 
     /// <summary>The command sshd runs for a key and for git (<c>keys …</c> or <c>serve …</c> follow); empty = this app itself, <c>dotnet MatGit.dll --ssh</c>.</summary>
     public string? Helper { get; set; }
+
+    /// <summary>
+    /// The port of the clone addresses, set by a broker such as MatOS (<c>Ssh__PublicPort</c>) that publishes the container's 7022 at another port of the host:
+    /// while it is set, it wins over the setting of System, which is fixed then. Empty: the setting, else <see cref="Port"/>. Kept as text, so a value that is no
+    /// port is ignored with a warning (<see cref="PublicPortIsInvalid"/>) instead of stopping the start.
+    /// </summary>
+    public string? PublicPort { get; set; }
+
+    /// <summary>The port of <see cref="PublicPort"/> (1 to 65535), or null when it is empty or no port.</summary>
+    public int? FixedPublicPort => PortOf(PublicPort);
+
+    /// <summary>Is <see cref="PublicPort"/> set to something that is no port (logged at the start, then ignored)?</summary>
+    public bool PublicPortIsInvalid => !string.IsNullOrWhiteSpace(PublicPort) && FixedPublicPort is null;
+
+    /// <summary>A port from 1 to 65535 written as digits (spaces around it are fine), else null.</summary>
+    public static int? PortOf(string? text)
+        => int.TryParse(text?.Trim(), System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var port) && port is >= 1 and <= 65535
+            ? port
+            : null;
 }
 
 public enum SshState
@@ -122,8 +141,15 @@ public sealed partial class SshServer(string sshDir, SshOptions options, IServer
         return port == 22 ? $"ssh -T {user}@{host}" : $"ssh -T -p {port} {user}@{host}";
     }
 
-    /// <summary>The port of the clone addresses: the one of System (people reach SSH at another port), else the one sshd listens on.</summary>
-    public async Task<int> PublicPortAsync(Data.AppDbContext db, CancellationToken ct) => (await SettingsStore.LoadAsync(db, ct)).SshPort ?? Port;
+    /// <summary>The port of the clone addresses set by the configuration (<c>Ssh:PublicPort</c>); null while it is not set. While it is set, System cannot change it.</summary>
+    public int? FixedPublicPort => options.FixedPublicPort;
+
+    /// <summary>
+    /// The port of the clone addresses: the one of the configuration (<see cref="FixedPublicPort"/>, a broker knows where it published SSH), else the one of System
+    /// (people reach SSH at another port), else the one sshd listens on.
+    /// </summary>
+    public async Task<int> PublicPortAsync(Data.AppDbContext db, CancellationToken ct)
+        => FixedPublicPort ?? (await SettingsStore.LoadAsync(db, ct)).SshPort ?? Port;
 
     /// <summary>Where people reach git over SSH (for <see cref="GitContext.Ssh"/>), or null while sshd does not run.</summary>
     public async Task<SshAddress?> AddressAsync(Data.AppDbContext db, CancellationToken ct) => IsRunning ? new SshAddress(User, await PublicPortAsync(db, ct)) : null;
@@ -195,6 +221,11 @@ public sealed partial class SshServer(string sshDir, SshOptions options, IServer
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (options.PublicPortIsInvalid)
+        {
+            logger.LogWarning("Ssh:PublicPort is no port from 1 to 65535 ({Value}): it is ignored, the clone addresses take the port of System.", options.PublicPort);
+        }
+
         if (!options.Enabled || OperatingSystem.IsWindows())
         {
             return;

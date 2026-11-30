@@ -12,10 +12,11 @@ public sealed record InstanceSnapshot(int Users, int Admins, int Organizations, 
 
 /// <summary>
 /// The settings of the system (admin page System and the platform contract). <see cref="PublicUrl"/> is the address in force: the value of <c>MAT_PUBLIC_URL</c>
-/// while it is set (then <see cref="PublicUrlFixed"/>), else the stored one.
+/// while it is set (then <see cref="PublicUrlFixed"/>), else the stored one. <see cref="SshPort"/> likewise: the value of <c>Ssh:PublicPort</c> while it is set (then
+/// <see cref="SshPortFixed"/>), else the stored one; null = the port sshd listens on.
 /// </summary>
 public sealed record SystemSettings(bool RegistrationOpen, string? PublicUrl, bool PublicUrlFixed, bool RequireSignIn, bool UsersCreateOrganizations, string DefaultBranch,
-    bool ImportFromLocalNetwork, DateTime? LastMaintenance, int? SshPort = null);
+    bool ImportFromLocalNetwork, DateTime? LastMaintenance, int? SshPort = null, bool SshPortFixed = false);
 
 /// <summary>What the housekeeping did.</summary>
 public sealed record CleanUpResult(int Sessions, int Repositories, int Deliveries = 0);
@@ -27,7 +28,8 @@ public sealed record SettingsChange(bool? RegistrationOpen = null, string? Publi
 /// <summary>
 /// The installation as a whole: its numbers, the settings of the system, the state of the database and of the volume, and the housekeeping (ended sessions,
 /// <c>git gc --auto</c> of every repository, their sizes). The admin page System, the platform contract and the background housekeeping go through it.
-/// A broker such as Mattiverse may set the public address (<c>MAT_PUBLIC_URL</c>): then it wins and the stored value stays as it is.
+/// A broker such as Mattiverse may set the public address (<c>MAT_PUBLIC_URL</c>) and the SSH port of the clone addresses (<c>Ssh:PublicPort</c>,
+/// <see cref="Git.SshServer.FixedPublicPort"/>): then they win and the stored values stay as they are.
 /// </summary>
 public static class Instance
 {
@@ -141,19 +143,21 @@ public static class Instance
         return $"PostgreSQL {cs.Host}:{cs.Port}/{cs.Database}";
     }
 
-    public static async Task<SystemSettings> SettingsAsync(AppDbContext db, MatPlatformSettings platform, CancellationToken ct = default)
+    /// <summary>The settings in force; <paramref name="fixedSshPort"/> is the port of the configuration (<see cref="Git.SshServer.FixedPublicPort"/>), null while it is not set.</summary>
+    public static async Task<SystemSettings> SettingsAsync(AppDbContext db, MatPlatformSettings platform, int? fixedSshPort, CancellationToken ct = default)
     {
         var s = await SettingsStore.LoadAsync(db, ct);
         return new SystemSettings(s.RegistrationOpen, PublicUrlOf(s, platform), platform.AppPublicUrl is not null, s.RequireSignIn, s.UsersCreateOrganizations, s.DefaultBranch,
-            s.ImportFromLocalNetwork, s.LastMaintenanceDate, s.SshPort);
+            s.ImportFromLocalNetwork, s.LastMaintenanceDate, fixedSshPort ?? s.SshPort, fixedSshPort is not null);
     }
 
     /// <summary>
     /// Saves the settings of the system (administrators, or the platform API); a <c>null</c> leaves a value as it is, an empty address clears it. An address that
-    /// <c>MAT_PUBLIC_URL</c> sets is left as it is. Answers the field and the message of the first wrong value (nothing is saved then), else <c>null</c>.
+    /// <c>MAT_PUBLIC_URL</c> sets, and an SSH port the configuration sets (<paramref name="fixedSshPort"/>), are left as they are. Answers the field and the message of
+    /// the first wrong value (nothing is saved then), else <c>null</c>.
     /// </summary>
-    public static async Task<(string Field, string Message)?> SaveSettingsAsync(AppDbContext db, MatPlatformSettings platform, Actor actor, SettingsChange change,
-        CancellationToken ct = default)
+    public static async Task<(string Field, string Message)?> SaveSettingsAsync(AppDbContext db, MatPlatformSettings platform, int? fixedSshPort, Actor actor,
+        SettingsChange change, CancellationToken ct = default)
     {
         if (!actor.IsAdmin)
         {
@@ -161,6 +165,7 @@ public static class Instance
         }
 
         var publicUrl = platform.AppPublicUrl is null ? change.PublicUrl : null;
+        var sshPort = fixedSshPort is null ? change.SshPort : null;
         string? url = null;
         if (publicUrl is not null)
         {
@@ -176,13 +181,13 @@ public static class Instance
             return ("DefaultBranch", Text.T("Repos.Branch.Invalid"));
         }
 
-        if (change.SshPort is < 0 or > 65535)
+        if (sshPort is < 0 or > 65535)
         {
             return ("SshPort", Text.T("System.SshPort.Invalid"));
         }
 
         var s = await SettingsStore.LoadAsync(db, ct);
-        if (change.SshPort is { } port)
+        if (sshPort is { } port)
         {
             s.SshPort = port == 0 ? null : port;
         }

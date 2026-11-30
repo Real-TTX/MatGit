@@ -56,6 +56,7 @@
   "System.Ssh.Off": { "en": "Off (no sshd on this machine)", "de": "Aus (kein sshd auf diesem Rechner)" },
   "System.SshPort": { "en": "SSH port in clone addresses", "de": "SSH-Port in Clone-Adressen" },
   "System.SshPort.Hint": { "en": "Only when people reach SSH at another port than MatGit listens on ({0}), such as 22 behind a router; empty: {0}.", "de": "Nur wenn SSH von außen unter einem anderen Port erreichbar ist als dem, auf dem MatGit lauscht ({0}), etwa 22 hinter einem Router; leer: {0}." },
+  "System.SshPort.Fixed": { "en": "Set by Ssh__PublicPort (MatOS: the port it publishes SSH at); it cannot be changed here.", "de": "Festgelegt durch Ssh__PublicPort (MatOS: der Port, unter dem es SSH veröffentlicht); hier lässt er sich nicht ändern." },
   "System.SshPort.Invalid": { "en": "A port from 1 to 65535, or empty.", "de": "Ein Port von 1 bis 65535 oder leer." },
   "System.Database": { "en": "Database", "de": "Datenbank" },
   "System.Store": { "en": "Repositories on disk", "de": "Repositories auf der Platte" },

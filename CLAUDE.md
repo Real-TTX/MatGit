@@ -128,6 +128,11 @@ the hook did not run are the refs of `/serve` and of now compared. The helper's 
 never from anybody else, whose `Host` could be forged), else the loopback one. `/internal/ssh/*` answers only on a loopback local address with the secret of this
 start (`/data/ssh/helper.json`, 0600, new at every start); else 404. The price: a helper process per check (~0.2 s; sshd asks twice per key) and the SSH test
 runs only where sshd is. Development (`dotnet run`, the tests) has `Ssh:Enabled` false; `Ssh:Port`, `User`, `Helper`, `Daemon` are configuration for tests.
+The port of the clone addresses is `SshServer.PublicPortAsync`: `Ssh:PublicPort` (env `Ssh__PublicPort`, passed by a broker such as MatOS that publishes 7022 at
+another port of the host, and moves it when the port is taken), else System's `SshPort`, else `Ssh:Port`. While `Ssh:PublicPort` is set it wins like
+`MAT_PUBLIC_URL`: `SshServer.FixedPublicPort` goes to `Instance.SettingsAsync`/`SaveSettingsAsync` (a change of the port is ignored, `SystemSettings.SshPortFixed`)
+and to `MatGitPlatform.Describe` (the field `sshPort` is fixed); System shows the field read-only. It is bound as text: a value that is no port 1–65535 is
+ignored with a warning at the start instead of stopping it; empty means not set.
 
 **Database (PostgreSQL)**: tables PascalCase and singular, key always `Id` BIGINT, every record has `CreateDate/CreateUserId/UpdateDate/UpdateUserId` (filled by
 `AppDbContext.SaveChanges`), `UpdateState` (0 deleted, 1 created, 2 updated) for soft delete (`User`, `Owner`, `Repository`, `Issue`, `IssueComment`): a deleted

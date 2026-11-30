@@ -12,7 +12,7 @@ namespace MatGit.Platform;
 /// mail through MatSMTP, set by their variables), what it adds to a shell (the launcher Git with its quick actions, two widgets for administrators), its values and
 /// what its buttons do. The settings are those of the admin page System, kept in the same place (<see cref="Instance"/>).
 /// </summary>
-public sealed class MatGitPlatform(IServiceScopeFactory scopes, MatPlatformSettings settings, ILogger<MatGitPlatform> log)
+public sealed class MatGitPlatform(IServiceScopeFactory scopes, MatPlatformSettings settings, SshServer ssh, ILogger<MatGitPlatform> log)
     : IMatPlatformState, IMatPlatformConfiguration, IMatPlatformActions, IMatPlatformHealth
 {
     /// <summary>The id of MatGit in the platform (and the default client id at MatIdentity).</summary>
@@ -20,14 +20,15 @@ public sealed class MatGitPlatform(IServiceScopeFactory scopes, MatPlatformSetti
 
     public const string Accent = Ui.Accent;
 
-    /// <summary>The MatApiDefinition of MatGit (<c>GET /api</c>) without <c>MAT_PUBLIC_URL</c>.</summary>
+    /// <summary>The MatApiDefinition of MatGit (<c>GET /api</c>) without <c>MAT_PUBLIC_URL</c> and <c>Ssh:PublicPort</c>.</summary>
     public static void Describe(MatPlatformBuilder o) => Describe(o, null);
 
     /// <summary>
     /// The MatApiDefinition of MatGit (<c>GET /api</c>); <c>auth</c> and <c>endpoints</c> are set by MatPlatform. <paramref name="publicUrl"/> is the value of
-    /// <c>MAT_PUBLIC_URL</c>: while it is set, the field <c>publicUrl</c> is fixed.
+    /// <c>MAT_PUBLIC_URL</c>: while it is set, the field <c>publicUrl</c> is fixed; <paramref name="sshPort"/> the port of <c>Ssh:PublicPort</c>
+    /// (<see cref="SshServer.FixedPublicPort"/>): while it is set, the field <c>sshPort</c> is fixed.
     /// </summary>
-    public static void Describe(MatPlatformBuilder o, string? publicUrl)
+    public static void Describe(MatPlatformBuilder o, string? publicUrl, int? sshPort = null)
     {
         var T = o.T;
 
@@ -103,12 +104,18 @@ public sealed class MatGitPlatform(IServiceScopeFactory scopes, MatPlatformSetti
             Hint = T("An: ein Import darf auch Adressen im lokalen Netz lesen, ein Webhook an sie senden.",
                 "On: an import may also read, and a webhook post to, addresses in the local network."),
         });
-        o.Field(new MatField("sshPort", T("SSH-Port in Clone-Adressen", "SSH port in clone addresses"), "number")
+        var port = new MatField("sshPort", T("SSH-Port in Clone-Adressen", "SSH port in clone addresses"), "number")
         {
             Min = 1,
             Max = 65535,
             Hint = T("Nur wenn SSH von außen unter einem anderen Port erreichbar ist als 7022 (etwa 22); leer: 7022.",
                 "Only when people reach SSH at another port than 7022 (such as 22); empty: 7022."),
+        };
+        o.Field(sshPort is null ? port : port with
+        {
+            Fixed = true,
+            Hint = T("Festgelegt durch Ssh__PublicPort (MatOS: der Port, unter dem es SSH veröffentlicht); hier lässt er sich nicht ändern.",
+                "Set by Ssh__PublicPort (MatOS: the port it publishes SSH at); it cannot be changed here."),
         });
 
         o.LinkAction("openApp", T("Öffnen", "Open"), "external", "/Overview");
@@ -172,7 +179,7 @@ public sealed class MatGitPlatform(IServiceScopeFactory scopes, MatPlatformSetti
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var s = await Instance.SnapshotAsync(db, ct);
-        var st = await Instance.SettingsAsync(db, settings, ct);
+        var st = await Instance.SettingsAsync(db, settings, ssh.FixedPublicPort, ct);
         static MatStateValue Time(DateTime? utc) => new(utc is { } t ? new DateTimeOffset(DateTime.SpecifyKind(t, DateTimeKind.Utc)) : null);
         return new Dictionary<string, MatStateValue>
         {
@@ -194,7 +201,7 @@ public sealed class MatGitPlatform(IServiceScopeFactory scopes, MatPlatformSetti
     public async Task<IReadOnlyDictionary<string, object?>> GetConfigurationAsync(MatPlatformCall call, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
-        var st = await Instance.SettingsAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), settings, ct);
+        var st = await Instance.SettingsAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), settings, ssh.FixedPublicPort, ct);
         return new Dictionary<string, object?>
         {
             ["registrationOpen"] = st.RegistrationOpen,
@@ -241,6 +248,9 @@ public sealed class MatGitPlatform(IServiceScopeFactory scopes, MatPlatformSetti
                 case "defaultBranch" when value.ValueKind is JsonValueKind.String:
                     change = change with { DefaultBranch = value.GetString()! };
                     break;
+                case "sshPort" when ssh.FixedPublicPort is not null:
+                    errors[key] = call.T("Festgelegt durch Ssh__PublicPort.", "Set by Ssh__PublicPort.");
+                    break;
                 case "sshPort" when value.ValueKind is JsonValueKind.Number && value.TryGetInt32(out var port) && port is >= 1 and <= 65535:
                     change = change with { SshPort = port };
                     break;
@@ -260,7 +270,7 @@ public sealed class MatGitPlatform(IServiceScopeFactory scopes, MatPlatformSetti
 
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        if (await Instance.SaveSettingsAsync(db, settings, Actor.System(call.Caller), change, ct) is { } error)
+        if (await Instance.SaveSettingsAsync(db, settings, ssh.FixedPublicPort, Actor.System(call.Caller), change, ct) is { } error)
         {
             return new Dictionary<string, string> { [error.Field.Length == 0 ? "settings" : char.ToLowerInvariant(error.Field[0]) + error.Field[1..]] = error.Message };
         }
