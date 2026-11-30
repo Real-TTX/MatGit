@@ -72,7 +72,8 @@ builder.Services.AddScoped<MenuService>();
 builder.Services.AddHostedService<MaintenanceService>();
 
 // Git over SSH: OpenSSH's sshd as a child process on port 7022 (in the image), its keys and settings in /data/ssh, the keys of the people asked from the app.
-var ssh = builder.Configuration.GetSection("Ssh").Get<SshOptions>() ?? new SshOptions();
+// Ssh__PublicPort (a broker that published 7022 at another port of the host) fixes the port of the clone addresses.
+var ssh =builder.Configuration.GetSection("Ssh").Get<SshOptions>() ?? new SshOptions();
 builder.Services.AddSingleton(sp => new SshServer(Path.Combine(dataDir, "ssh"), ssh, sp.GetRequiredService<Microsoft.AspNetCore.Hosting.Server.IServer>(),
     sp.GetRequiredService<IHostApplicationLifetime>(), sp.GetRequiredService<ILogger<SshServer>>()));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<SshServer>());
@@ -87,9 +88,10 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<WebhookQueue>());
 
 // The Mat platform contract (MatDesign docs/PLATFORM.md, contract 2): /api, /api/health, /api/state, /api/configure, /api/actions with MAT_API_KEY or a token of
 // MatIdentity, what MatGit consumes (identity.oidc, mail.smtp; shown in Administration → Connections) and the contributions to a shell. The package MatPlatform
-// (a copy in MatPlatform/) serves the endpoints; MatGitPlatform describes MatGit and supplies the values. MAT_PUBLIC_URL fixes the public address.
+// (a copy in MatPlatform/) serves the endpoints; MatGitPlatform describes MatGit and supplies the values. MAT_PUBLIC_URL fixes the public address,
+// Ssh__PublicPort the SSH port of the clone addresses.
 var publicUrl = MatPlatformSettings.From(builder.Configuration, MatGitPlatform.AppId).AppPublicUrl;
-var platform = builder.AddMatPlatform<MatGitPlatform>(o => MatGitPlatform.Describe(o, publicUrl), o =>
+var platform = builder.AddMatPlatform<MatGitPlatform>(o => MatGitPlatform.Describe(o, publicUrl, ssh.FixedPublicPort), o =>
 {
     o.DefaultLanguage = Languages.Default;
     o.DataDirectory = dataDir;

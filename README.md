@@ -75,7 +75,8 @@ git clone ssh://git@localhost:7022/<user>/<repository>.git
 The SSH server is OpenSSH's `sshd`, started by MatGit itself in the container: as the app's own user (no root), on port 7022, with its own host keys in the
 volume (`/data/ssh`, made at the first start; their fingerprints are on the page SSH keys). Only keys sign in, no password; the user is always `git`, the key says
 who it is. A key that only reads clones and pulls. When people reach SSH at another port (22 behind a router, `"22:7022"` in the compose file), set it on
-Administration → System → Repositories: the clone addresses show it (`git@host:owner/repo.git` on port 22).
+Administration → System → Repositories: the clone addresses show it (`git@host:owner/repo.git` on port 22). A broker that publishes the port itself passes it as
+`Ssh__PublicPort` (MatOS does, also when it moves SSH to another free port): then the addresses follow it and the field on System is fixed.
 
 ### Addresses
 
@@ -156,6 +157,7 @@ No variable is required. All of these are optional and set by Mattiverse when it
 | Variable | Meaning |
 |---|---|
 | `MAT_PUBLIC_URL` | the public address (clone addresses, links in mails); while set, it is fixed on Administration → System |
+| `Ssh__PublicPort` | the port of git over SSH in the clone addresses (1–65535: the port of the host that 7022 is published at); while set, it is fixed on Administration → System |
 | `MAT_API_KEY` | the key of the platform API (`/api`) for a broker |
 | `MAT_FRAME_ANCESTORS` | the origins that may show MatGit in a frame (Mattiverse) |
 | `MATIDENTITY_AUTHORITY`, `_INTERNAL_URL`, `_CLIENT_ID`, `_CLIENT_SECRET` | sign-in through MatIdentity |

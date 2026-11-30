@@ -9,8 +9,8 @@ namespace MatGit.Pages.Admin;
 
 /// <summary>
 /// The settings of the installation in two tabs: General (registration, only after sign-in, organizations, public address) and Repositories (the default branch of
-/// new ones, imports from the local network, the housekeeping). Beside it what is in the installation. The same values as the platform API; an address
-/// <c>MAT_PUBLIC_URL</c> sets is shown read-only.
+/// new ones, imports from the local network, the SSH port of the clone addresses, the housekeeping). Beside it what is in the installation. The same values as the
+/// platform API; an address <c>MAT_PUBLIC_URL</c> sets and a port <c>Ssh:PublicPort</c> sets are shown read-only.
 /// </summary>
 public sealed class SystemModel(MailService mail, MatPlatformSettings platform, RepositoryStore store, SshServer ssh) : AppPageModel
 {
@@ -37,6 +37,9 @@ public sealed class SystemModel(MailService mail, MatPlatformSettings platform, 
     public SshServer Ssh => ssh;
 
     public bool PublicUrlFixed { get; private set; }
+
+    /// <summary>Is the SSH port set by the configuration (<c>Ssh:PublicPort</c>)? Then the field is read-only.</summary>
+    public bool SshPortFixed { get; private set; }
 
     public InstanceSnapshot Counts { get; private set; } = null!;
 
@@ -75,7 +78,7 @@ public sealed class SystemModel(MailService mail, MatPlatformSettings platform, 
         var change = Tab == "repositories"
             ? new SettingsChange(DefaultBranch: DefaultBranch, ImportFromLocalNetwork: ImportFromLocalNetwork, SshPort: PortOf(SshPort))
             : new SettingsChange(RegistrationOpen: RegistrationOpen, PublicUrl: PublicUrl, RequireSignIn: RequireSignIn, UsersCreateOrganizations: UsersCreateOrganizations);
-        if (await Instance.SaveSettingsAsync(Db, platform, Actor, change, HttpContext.RequestAborted) is { } problem)
+        if (await Instance.SaveSettingsAsync(Db, platform, ssh.FixedPublicPort, Actor, change, HttpContext.RequestAborted) is { } problem)
         {
             ModelState.AddModelError(problem.Field, problem.Message);
             await LoadAsync();
@@ -101,7 +104,7 @@ public sealed class SystemModel(MailService mail, MatPlatformSettings platform, 
     private async Task LoadAsync()
     {
         Counts = await Instance.SnapshotAsync(Db, HttpContext.RequestAborted);
-        Settings = await Instance.SettingsAsync(Db, platform, HttpContext.RequestAborted);
+        Settings = await Instance.SettingsAsync(Db, platform, ssh.FixedPublicPort, HttpContext.RequestAborted);
         Database = Instance.DatabaseName(Db);
         FreeBytes = store.FreeSpace();
         GitVersion = await Instance.GitVersionAsync(HttpContext.RequestAborted);
@@ -109,6 +112,13 @@ public sealed class SystemModel(MailService mail, MatPlatformSettings platform, 
         if (PublicUrlFixed)
         {
             PublicUrl = Settings.PublicUrl ?? string.Empty;
+        }
+
+        // a disabled field sends nothing: after a refused save it shows the port in force again
+        SshPortFixed = Settings.SshPortFixed;
+        if (SshPortFixed)
+        {
+            SshPort = Settings.SshPort?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
         }
     }
 }

@@ -6,6 +6,7 @@
 # No variable is needed: MatGit does its whole job without them. Mattiverse connects the rest by itself (see README); without it, these are optional
 # under "environment:" of web:
 #   MAT_PUBLIC_URL                public address (clone addresses, links in mails); fixed on Administration -> System while set
+#   Ssh__PublicPort               the SSH port of the clone addresses when 7022 is published at another one ("2222:7022" -> 2222); fixed on System while set
 #   MAT_API_KEY                   the key of the platform API (/api) for a broker such as Mattiverse
 #   MAT_FRAME_ANCESTORS           origins that may show MatGit in a frame (Mattiverse)
 #   MATIDENTITY_*, MATSMTP_*      sign-in through MatIdentity, mail through MatSMTP
