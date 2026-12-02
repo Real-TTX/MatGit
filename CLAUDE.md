@@ -19,7 +19,7 @@ optional, provides nothing yet, and **contributes** the launcher Git (quick acti
 MatGit is not in MatDesign's `AppRegistry` yet: add it there (accent `#9c3d12`, glyph of `scripts/logo.js`, port 7084) with the next change of MatDesign.
 
 Stack: ASP.NET Core on **.NET 10**, C#, **Razor Pages**, EF Core + **PostgreSQL**, the **git** program (2.38 or later; the image installs it), Markdig for
-Markdown, the **MatUi** toolkit of MatDesign (`wwwroot/matui`, release **0.12.0**, bundled from `origin/main`: never edit by hand), plain JavaScript without a
+Markdown, the **MatUi** toolkit of MatDesign (`wwwroot/matui`, release **0.13.0**, bundled from `origin/main`: never edit by hand), plain JavaScript without a
 build step. Docker-first. Web port **7084**, git over SSH **7022** (pgAdmin 7085, local Postgres 7086). The image installs `git` and `openssh-server`. UI languages: English and German (catalog in `Resources/Texts/*.json`, German
 with "du"). Accent: rust `#9c3d12` (white text 6.8:1; dark mode links `#f0936b`).
 
@@ -50,6 +50,7 @@ with "du"). Accent: rust `#9c3d12` (white text 6.8:1; dark mode links `#f0936b`)
 - **Real UI tests are end to end in a browser** (Playwright with the installed Edge, `channel: 'msedge'`): every page, a phone (390 px), dark mode. The
   screenshots of `docs/images` come from such a run against generic demo data (never real data).
 - **Migrations:** `dotnet ef migrations add <Name> -p src/MatGit -o Data/Migrations` (local tool in `dotnet-tools.json`; a design-time factory exists). Applied at start-up.
+- **Look:** The look is `airy` (`data-look` on `<html>` in every layout, MatDesign rule COLOR-12).
 - **Updating MatUi:** take the release of MatDesign (`origin/main`): the CSS is the parts of `src/MatUi/wwwroot/css` joined in the order of `ToolkitFiles.CssParts`
   with the header line of the bundle; `matui.js`, `matui.boot.js`, `matui-icons.svg` as they are. **MatPlatform:** `node tools/matplatform-copy.js ../MatGit/src/MatGit` in MatDesign.
 - **Logo:** `node scripts/logo.js` writes the SVGs (mark, favicon, maskable, mono, logo, logo-dark), `scripts/icons.ps1` the PNGs with Edge headless. The glyph of

@@ -20,7 +20,7 @@
     var returnUrl = Uri.EscapeDataString(Context.Request.Path + Context.Request.QueryString);
 }
 <!DOCTYPE html>
-<html @ClientTexts.RootAttributes() data-app="@Ui.AppId" data-scheme="@(user?.Scheme ?? "standard")"@Html.Raw(themeAttr)>
+<html @ClientTexts.RootAttributes() data-app="@Ui.AppId" data-look="airy" data-scheme="@(user?.Scheme ?? "standard")"@Html.Raw(themeAttr)>
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
