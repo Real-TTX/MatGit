@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Writes the logo of MatGit in its levels of detail (docs/logo and src/MatGit/wwwroot/img/logo, the favicon of wwwroot):
-//   mark      the full mark (64 x 64): a commit graph on the rust tile: the main line with two commits (white) and a branch (light rust) that leaves it
+//   mark      the full mark (64 x 64): a commit graph on the bronze tile: the main line with two commits (white) and a branch (light bronze) that leaves it
 //             with its own commit and merges back into it
 //   favicon   the small mark (32 x 32): the same graph with thicker lines and bigger commits, so it still reads at 16 px
 //   maskable  the mark without corners, the graph inside the safe zone (Android adaptive icons)
@@ -12,9 +12,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const accent = '#9C3D12';
-const tint = '#F6D2BE';
-const light = '#F0936B';
+const accent = '#7C5A00';
+const tint = '#EAD8B7';
+const light = '#D5A646';
 const root = path.join(__dirname, '..');
 
 // the graph of the 64 x 64 mark (without its background): the main line, its two commits, the branch with its commit and the curve back into the line

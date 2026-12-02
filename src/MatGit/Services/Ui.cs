@@ -10,8 +10,8 @@ public static partial class Ui
     public const string AppId = "matgit";
     public const string AppName = "MatGit";
 
-    /// <summary>The accent of MatGit: a rust (white text on it 6.8:1), a nod to the colour of git, far from the oranges and reds of MatSplit and MatDo.</summary>
-    public const string Accent = "#9c3d12";
+    /// <summary>The accent of MatGit: a bronze (white text on it 6.3:1), 1.04 from Matcad (the nearest app, MatDesign IDENT-04); the first rust #9c3d12 was too close to Matcad's rust.</summary>
+    public const string Accent = "#7c5a00";
 
     [GeneratedRegex("^[a-z0-9-]+$")]
     private static partial Regex NameRegex();

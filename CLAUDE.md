@@ -16,12 +16,12 @@ signed with HMAC-SHA256, delivered in the background) and a **REST API** under `
 
 Part of the Mat family on **MatPlatform 2.4** (MatDesign `docs/PLATFORM.md`): MatGit **consumes** `identity.oidc` (MatIdentity) and `mail.smtp` (MatSMTP), both
 optional, provides nothing yet, and **contributes** the launcher Git (quick actions New repository, Explore, My issues, Access tokens) and two admin widgets.
-MatGit is not in MatDesign's `AppRegistry` yet: add it there (accent `#9c3d12`, glyph of `scripts/logo.js`, port 7084) with the next change of MatDesign.
+MatGit is in MatDesign's `AppRegistry` (accent `#7c5a00`, glyph `commit-graph`, port 7084) from the MatUi release after 0.13.0; until it copies that release, `app.css` sets the accent itself.
 
 Stack: ASP.NET Core on **.NET 10**, C#, **Razor Pages**, EF Core + **PostgreSQL**, the **git** program (2.38 or later; the image installs it), Markdig for
 Markdown, the **MatUi** toolkit of MatDesign (`wwwroot/matui`, release **0.13.0**, bundled from `origin/main`: never edit by hand), plain JavaScript without a
 build step. Docker-first. Web port **7084**, git over SSH **7022** (pgAdmin 7085, local Postgres 7086). The image installs `git` and `openssh-server`. UI languages: English and German (catalog in `Resources/Texts/*.json`, German
-with "du"). Accent: rust `#9c3d12` (white text 6.8:1; dark mode links `#f0936b`).
+with "du"). Accent: bronze `#7c5a00` (white text 6.3:1; dark mode links `#d5a646`; logo tint `#ead8b7`). It was rust `#9c3d12` until 2026-12-02, 0.19 from Matcad's rust (MatDesign IDENT-04 asks for 0.45).
 
 ## Build / run / test
 
