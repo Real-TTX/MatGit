@@ -16,12 +16,12 @@ signed with HMAC-SHA256, delivered in the background) and a **REST API** under `
 
 Part of the Mat family on **MatPlatform 2.4** (MatDesign `docs/PLATFORM.md`): MatGit **consumes** `identity.oidc` (MatIdentity) and `mail.smtp` (MatSMTP), both
 optional, provides nothing yet, and **contributes** the launcher Git (quick actions New repository, Explore, My issues, Access tokens) and two admin widgets.
-MatGit is in MatDesign's `AppRegistry` (accent `#7c5a00`, glyph `commit-graph`, port 7084) from the MatUi release after 0.13.0; until it copies that release, `app.css` sets the accent itself.
+MatGit is in MatDesign's `AppRegistry` (accent `#7c5a00`, glyph `commit-graph`, port 7084) since MatUi 0.13.2: the accent comes from `matui.apps.css`, `app.css` sets no colour.
 
 Stack: ASP.NET Core on **.NET 10**, C#, **Razor Pages**, EF Core + **PostgreSQL**, the **git** program (2.38 or later; the image installs it), Markdig for
-Markdown, the **MatUi** toolkit of MatDesign (`wwwroot/matui`, release **0.13.0**, bundled from `origin/main`: never edit by hand), plain JavaScript without a
+Markdown, the **MatUi** toolkit of MatDesign (`wwwroot/matui`, release **0.13.2**, bundled from `origin/main`: never edit by hand), plain JavaScript without a
 build step. Docker-first. Web port **7084**, git over SSH **7022** (pgAdmin 7085, local Postgres 7086). The image installs `git` and `openssh-server`. UI languages: English and German (catalog in `Resources/Texts/*.json`, German
-with "du"). Accent: bronze `#7c5a00` (white text 6.3:1; dark mode links `#d5a646`; logo tint `#ead8b7`). It was rust `#9c3d12` until 2026-12-02, 0.19 from Matcad's rust (MatDesign IDENT-04 asks for 0.45).
+with "du"). Accent: bronze `#7c5a00` (white text 6.3:1; links are the toolkit's, derived from it; logo tint `#ead8b7`, word mark on dark `#d5a646`). It was rust `#9c3d12` until 2026-12-02, 0.19 from Matcad's rust (MatDesign IDENT-04 asks for 0.45).
 
 ## Build / run / test
 
@@ -98,7 +98,7 @@ src/MatGit
                              Account (Login, Register, profile, Password, Tokens, Keys (SSH), Data, Logout),
                              Admin (Users, Organizations, Repositories, Connections, Activity, System), Shared (_Layout, _Menu, _Toolbar, _Pager, _Empty, _Feed,
                              _RepoTable, _MemberTable, _Commands …)
-  wwwroot/                   css/app.css (accent + mg-*: code, diff, Markdown, timeline), js (offline, pwa, repo, zone), sw.js (shell cache, the read pages
+  wwwroot/                   css/app.css (mg-*: code, diff, Markdown, timeline), js (offline, pwa, repo, zone), sw.js (shell cache, the read pages
                              network-first with a copy; git, raw and archives never touched), manifest, robots.txt, llms.txt
 tests/MatGit.Tests           unit + git + database + git-over-HTTP + git-over-SSH + webhook + API tests
 ```

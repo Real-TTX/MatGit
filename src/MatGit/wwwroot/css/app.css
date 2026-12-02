@@ -1,12 +1,8 @@
 /* ==========================================================================
-   MatGit: the colour of the app, and the few styles that only this app has (prefix mg-): the code view, the diff, Markdown, the timeline.
-   Everything else is the toolkit (matui.css). The only literal colours here are the accent's; the code and the diff use the tokens of the toolkit.
+   MatGit: the few styles that only this app has (prefix mg-): the code view, the diff, Markdown, the timeline.
+   Everything else is the toolkit (matui.css), the colour of the app too (bronze #7c5a00 in matui.apps.css, links derived from it). No literal colours here:
+   the code and the diff use the tokens of the toolkit.
    ========================================================================== */
-
-/* The accent: a bronze (white text 6.3:1, MatDesign's registry). Links use it too; on dark surfaces a light bronze. */
-[data-app="matgit"] { --mat-app-accent: #7c5a00; --mat-app-accent-text: #7c5a00; }
-:root[data-theme="dark"][data-app="matgit"] { --mat-app-accent-text: #d5a646; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]):not([data-theme="dark"])[data-app="matgit"] { --mat-app-accent-text: #d5a646; } }
 
 /* ---- Small helpers -------------------------------------------------------------------------------------------------- */
 .mg-muted { color: var(--mat-text-muted); }
