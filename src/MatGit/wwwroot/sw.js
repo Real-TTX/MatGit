@@ -4,7 +4,7 @@
      the last ones is kept, so without a network what was seen last is still shown (read-only: every change needs the network). Other pages without a network: the
      offline page with a button to try again.
    - Git over HTTP, raw files, archives, the platform API, the search suggestions and every change (POST) are never touched. */
-const VERSION = 'matgit-v2';
+const VERSION = 'matgit-v3';
 const PAGES = 'mg-pages';
 const SHELL = [
   '/offline.html', '/js/offline.js', '/js/pwa.js', '/js/repo.js', '/matui/matui.css', '/matui/matui.js', '/matui/matui.boot.js', '/css/app.css', '/favicon.svg',
