@@ -20,7 +20,7 @@ A **Git server of your own** with a web interface – an alternative to Gitea, b
 - A **REST API** under `/api/v1`, modelled on the Gitea API, so tools such as `tea` work: the person, repositories, branches, labels, issues with comments,
   pull requests; authenticated with the same access tokens.
 
-Part of the Mat family: the look is [MatDesign](https://github.com/Real-TTX/MatDesign)'s MatUi (0.13.0), the platform contract is MatPlatform 2.4 (contract 2).
+Part of the Mat family: the look is [MatDesign](https://github.com/Real-TTX/MatDesign)'s MatUi (0.13.2), the platform contract is MatPlatform 2.4 (contract 2).
 English and German, a PWA (installable, the pages seen last stay readable offline).
 
 <p align="center"><img src="docs/images/repository.png" alt="A repository: its branch, the files with their last commits, the README and the clone address" width="900"></p>
