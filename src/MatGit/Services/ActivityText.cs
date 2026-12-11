@@ -58,6 +58,8 @@ public static class ActivityText
                 return ("users", Text.T("Feed.OrgCreated", who, target));
             case "org.member":
                 return ("users", Text.T("Feed.OrgMember", who, a.Detail ?? string.Empty, target));
+            case "branch.rule":
+                return ("shield", Text.T("Feed.BranchRule", who, a.Detail ?? string.Empty, target));
             default:
                 return ("activity", $"{who}: {a.Action} {target}".Trim());
         }

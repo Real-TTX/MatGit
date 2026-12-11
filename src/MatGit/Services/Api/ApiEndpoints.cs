@@ -52,6 +52,10 @@ public static class ApiEndpoints
         api.MapDelete("/repos/{owner}/{repo}", DeleteRepositoryAsync);
         api.MapGet("/repos/{owner}/{repo}/branches", BranchesAsync);
         api.MapGet("/repos/{owner}/{repo}/branches/{**branch}", BranchAsync);
+        api.MapPost("/repos/{owner}/{repo}/statuses/{sha}", CreateStatusAsync);
+        api.MapGet("/repos/{owner}/{repo}/statuses/{sha}", (HttpContext http, string owner, string repo, string sha) => StatusesAsync(http, owner, repo, sha));
+        api.MapGet("/repos/{owner}/{repo}/commits/{reference}/statuses", (HttpContext http, string owner, string repo, string reference) => StatusesAsync(http, owner, repo, reference));
+        api.MapGet("/repos/{owner}/{repo}/commits/{reference}/status", CombinedStatusAsync);
         api.MapGet("/repos/{owner}/{repo}/labels", LabelsAsync);
         api.MapGet("/repos/{owner}/{repo}/issues", IssuesAsync);
         api.MapPost("/repos/{owner}/{repo}/issues", CreateIssueAsync);
@@ -333,12 +337,13 @@ public static class ApiEndpoints
 
         var (page, limit) = Paging(http);
         var (names, _) = await CodeBrowser.RefNamesAsync(c, found, http.RequestAborted);
+        var rules = await BranchRules.AllAsync(c.Db, found.Id, http.RequestAborted);
         var branches = new List<ApiBranch>();
         foreach (var name in names.Skip((page - 1) * limit).Take(limit))
         {
             if (await CodeBrowser.BranchCommitAsync(c, found, name, http.RequestAborted) is { } commit)
             {
-                branches.Add(ApiShapes.Branch(found, name, (await ApiShapes.CommitsAsync(c, found, [commit], withFiles: false, http.RequestAborted))[0]));
+                branches.Add(ApiShapes.Branch(found, name, (await ApiShapes.CommitsAsync(c, found, [commit], withFiles: false, http.RequestAborted))[0], rules));
             }
         }
 
@@ -351,7 +356,92 @@ public static class ApiEndpoints
         var (c, actor) = Call(http);
         var found = await Repositories.FindAsync(c, actor, owner, repo, http.RequestAborted);
         var commit = found is null ? null : await CodeBrowser.BranchCommitAsync(c, found, branch, http.RequestAborted);
-        return commit is null ? NotFound() : Json(ApiShapes.Branch(found!, branch, (await ApiShapes.CommitsAsync(c, found!, [commit], withFiles: false, http.RequestAborted))[0]));
+        if (commit is null)
+        {
+            return NotFound();
+        }
+
+        var rules = await BranchRules.AllAsync(c.Db, found!.Id, http.RequestAborted);
+        return Json(ApiShapes.Branch(found, branch, (await ApiShapes.CommitsAsync(c, found, [commit], withFiles: false, http.RequestAborted))[0], rules));
+    }
+
+    // ---- statuses of commits ----
+
+    /// <summary><c>POST /repos/{owner}/{repo}/statuses/{sha}</c>: a CI system reports the state of a check (people who may write; a token that only reads never does).</summary>
+    private static async Task<IResult> CreateStatusAsync(HttpContext http, string owner, string repo, string sha)
+    {
+        var (c, actor) = Call(http);
+        var found = await Repositories.FindAsync(c, actor, owner, repo, http.RequestAborted);
+        if (found is null)
+        {
+            return NotFound();
+        }
+
+        if (!found.CanWrite)
+        {
+            return Error(StatusCodes.Status403Forbidden, Text.T("Common.NotAllowed"));
+        }
+
+        if (await BodyAsync<ApiCreateStatusOption>(http) is not { } option)
+        {
+            return Error(StatusCodes.Status422UnprocessableEntity, Text.T("Api.Body"));
+        }
+
+        var (status, errors) = await CommitStatuses.CreateAsync(c, actor, found, Uri.UnescapeDataString(sha), new StatusInput(option.State, option.TargetUrl, option.Description, option.Context),
+            http.RequestAborted);
+        if (status is null)
+        {
+            return errors.Any(e => e.Field.Length == 0) ? Error(StatusCodes.Status403Forbidden, errors[0].Message) : Invalid(errors);
+        }
+
+        return Json((await ApiShapes.StatusesAsync(c, actor, found, [status], http.RequestAborted))[0], StatusCodes.Status201Created);
+    }
+
+    /// <summary>
+    /// <c>GET /repos/{owner}/{repo}/statuses/{sha}</c> and <c>/commits/{ref}/statuses</c>: every report of a commit, newest first
+    /// (<c>?state=</c> only those of one state).
+    /// </summary>
+    private static async Task<IResult> StatusesAsync(HttpContext http, string owner, string repo, string reference)
+    {
+        var (c, actor) = Call(http);
+        var found = await Repositories.FindAsync(c, actor, owner, repo, http.RequestAborted);
+        // a branch with a slash comes as feature%2Fx (a route value keeps %2F)
+        var commit = found is null ? null : await CommitStatuses.ResolveAsync(c, found, Uri.UnescapeDataString(reference), http.RequestAborted);
+        if (commit is null)
+        {
+            return NotFound();
+        }
+
+        var state = http.Request.Query["state"].ToString();
+        CommitState? only = null;
+        if (state.Length > 0)
+        {
+            only = CommitStatuses.Parse(state);
+            if (only is null)
+            {
+                return Error(StatusCodes.Status422UnprocessableEntity, Text.T("Statuses.State.Invalid"));
+            }
+        }
+
+        var (page, limit) = Paging(http);
+        var (items, total) = await CommitStatuses.ListAsync(c, found!, commit, only, page, limit, http.RequestAborted);
+        Total(http, c, total, page, limit);
+        return Json(await ApiShapes.StatusesAsync(c, actor, found!, items, http.RequestAborted));
+    }
+
+    /// <summary><c>GET /repos/{owner}/{repo}/commits/{ref}/status</c>: the checks of a commit together, the worst state of their newest reports.</summary>
+    private static async Task<IResult> CombinedStatusAsync(HttpContext http, string owner, string repo, string reference)
+    {
+        var (c, actor) = Call(http);
+        var found = await Repositories.FindAsync(c, actor, owner, repo, http.RequestAborted);
+        var commit = found is null ? null : await CommitStatuses.ResolveAsync(c, found, Uri.UnescapeDataString(reference), http.RequestAborted);
+        if (commit is null)
+        {
+            return NotFound();
+        }
+
+        var combined = await CommitStatuses.CombinedAsync(c, found!, commit, http.RequestAborted);
+        return Json(await ApiShapes.CombinedAsync(c, actor, found!, combined, http.RequestAborted));
     }
 
     private static async Task<IResult> LabelsAsync(HttpContext http, string owner, string repo)

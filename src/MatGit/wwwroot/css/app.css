@@ -227,6 +227,19 @@
 .mg-comment-form { margin-top: var(--mat-space-2); }
 .mg-merge { margin-bottom: var(--mat-space-4); }
 
+/* ---- Checks (the states CI systems report for a commit) ------------------------------------------------------------- */
+/* one icon in the colour of its state; the word is there for screen readers (and in the tooltip) */
+.mg-status { display: inline-flex; align-items: center; gap: var(--mat-space-1); vertical-align: middle; }
+.mg-status .mat-icon { width: 16px; height: 16px; }
+.mg-status--success { color: var(--mat-success-text); }
+.mg-status--pending, .mg-status--warning { color: var(--mat-warning-text); }
+.mg-status--failure, .mg-status--error { color: var(--mat-danger-text); }
+.mg-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--mat-space-2); }
+.mg-checks > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mat-space-1) var(--mat-space-2); }
+.mg-checks__name { font-weight: 600; overflow-wrap: anywhere; }
+.mg-checks__text { color: var(--mat-text-muted); font-size: var(--mat-fs-sm); overflow-wrap: anywhere; }
+.mg-checks__link { margin-left: auto; }
+
 /* ---- The activity --------------------------------------------------------------------------------------------------- */
 .mg-feed .mat-item__title { white-space: normal; }
 

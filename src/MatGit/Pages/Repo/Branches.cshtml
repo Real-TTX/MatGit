@@ -34,12 +34,21 @@
             <tbody>
                 @foreach (var b in Model.Items)
                 {
+                    var protection = BranchRules.For(Model.Rules, b.Branch.Name);
                     <tr>
                         <td data-label="@L["Common.Name"]">
                             <a class="mg-name mat-mono" href="@r.Url/src/@GitNames.UrlPath(b.Branch.Name)">@Ui.Icon("branch")<span>@b.Branch.Name</span></a>
                             @if (b.IsDefault)
                             {
                                 <span class="mat-pill mat-pill--accent mg-ml">@L["Branches.Default"]</span>
+                            }
+                            @if (protection.Any)
+                            {
+                                <span class="mat-pill mat-pill--plain mg-ml" data-tip="@L["Rules.Protected.Hint"]">@Ui.Icon("shield")<span>@L["Rules.Protected"]</span></span>
+                            }
+                            @if (Model.States.TryGetValue(b.Branch.CommitId, out var state))
+                            {
+                                <text> </text><partial name="Repo/_StatusIcon" model="@((CommitState?)state)" />
                             }
                         </td>
                         <td data-label="@L["Code.LastCommit"]" class="mat-hide-md"><a class="mg-muted mg-clip" href="@r.Url/commit/@b.Branch.CommitId">@b.Branch.Subject</a></td>
@@ -59,7 +68,7 @@
                         <td class="mat-table__cell-actions">
                             <div class="mat-table__actions">
                                 <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/commits/@GitNames.UrlPath(b.Branch.Name)" aria-label="@L["Code.History"]" data-tip="@L["Code.History"]">@Ui.Icon("history")</a>
-                                @if (r.CanWrite && !b.IsDefault)
+                                @if (r.CanWrite && !b.IsDefault && !protection.BlockDeletion)
                                 {
                                     <form method="post" asp-antiforgery="true" action="@r.Url/branches?handler=Delete" data-confirm="@L["Branches.DeleteConfirm", b.Branch.Name]" data-confirm-ok="@L["Common.Delete"]">
                                         <input type="hidden" name="name" value="@b.Branch.Name" />

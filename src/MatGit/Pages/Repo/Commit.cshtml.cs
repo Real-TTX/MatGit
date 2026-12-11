@@ -15,6 +15,9 @@ public sealed class CommitModel : RepoPageModel
 
     public GitDiff Diff { get; private set; } = GitDiff.Empty;
 
+    /// <summary>The checks CI systems reported for the commit (the newest report of each).</summary>
+    public CombinedStatus Checks { get; private set; } = null!;
+
     public async Task<IActionResult> OnGetAsync()
     {
         if (await CodeBrowser.CommitAsync(Git, Repo, Sha, HttpContext.RequestAborted) is not { } found)
@@ -23,6 +26,7 @@ public sealed class CommitModel : RepoPageModel
         }
 
         (Commit, Diff) = found;
+        Checks = await CommitStatuses.CombinedAsync(Git, Repo, Commit.Id, HttpContext.RequestAborted);
         return Page();
     }
 }

@@ -30,6 +30,9 @@ public sealed class SystemModel(MailService mail, MatPlatformSettings platform, 
 
     [BindProperty] public bool ImportFromLocalNetwork { get; set; }
 
+    /// <summary>The hosts of the local network webhooks may post to, one per line.</summary>
+    [BindProperty] public string WebhookHosts { get; set; } = string.Empty;
+
     /// <summary>The port of SSH in the clone addresses; empty: the one sshd listens on.</summary>
     [BindProperty] public string SshPort { get; set; } = string.Empty;
 
@@ -67,6 +70,7 @@ public sealed class SystemModel(MailService mail, MatPlatformSettings platform, 
         PublicUrl = s.PublicUrl ?? string.Empty;
         DefaultBranch = s.DefaultBranch;
         ImportFromLocalNetwork = s.ImportFromLocalNetwork;
+        WebhookHosts = s.WebhookHosts ?? string.Empty;
         SshPort = s.SshPort?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? string.Empty;
     }
 
@@ -76,7 +80,7 @@ public sealed class SystemModel(MailService mail, MatPlatformSettings platform, 
 
         // each tab sends its own fields; the others stay as they are
         var change = Tab == "repositories"
-            ? new SettingsChange(DefaultBranch: DefaultBranch, ImportFromLocalNetwork: ImportFromLocalNetwork, SshPort: PortOf(SshPort))
+            ? new SettingsChange(DefaultBranch: DefaultBranch, ImportFromLocalNetwork: ImportFromLocalNetwork, SshPort: PortOf(SshPort), WebhookHosts: WebhookHosts ?? string.Empty)
             : new SettingsChange(RegistrationOpen: RegistrationOpen, PublicUrl: PublicUrl, RequireSignIn: RequireSignIn, UsersCreateOrganizations: UsersCreateOrganizations);
         if (await Instance.SaveSettingsAsync(Db, platform, ssh.FixedPublicPort, Actor, change, HttpContext.RequestAborted) is { } problem)
         {

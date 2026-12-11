@@ -26,8 +26,14 @@ public sealed record PullView(IssueView Issue, long HeadRepositoryId, string Hea
     public string HeadLabel => SameRepository ? HeadBranch : $"{HeadOwner}/{HeadRepo}:{HeadBranch}";
 }
 
-/// <summary>Whether a pull request can be merged now, and how.</summary>
-public sealed record Mergeability(bool CanMerge, bool UpToDate, bool FastForward, IReadOnlyList<string> Conflicts, string? Problem);
+/// <summary>
+/// Whether a pull request can be merged now, and how: <see cref="CanMerge"/> is about the code (no conflicts), <see cref="Gate"/> about the checks the base branch
+/// requires (<see cref="BranchRules"/>).
+/// </summary>
+public sealed record Mergeability(bool CanMerge, bool UpToDate, bool FastForward, IReadOnlyList<string> Conflicts, string? Problem, CheckGate? Gate = null)
+{
+    public bool ChecksPassed => Gate?.Passed ?? true;
+}
 
 /// <summary>
 /// Pull requests: the changes of a branch (of the repository or of a fork) proposed for a branch of the repository. Their conversation is an issue
@@ -277,7 +283,8 @@ public static class PullRequests
 
         var fastForward = await GitReader.IsAncestorAsync(dir, baseCommit, head, ct);
         var check = await GitWriter.MergeTreeAsync(dir, baseCommit, head, ct);
-        return new Mergeability(check.Clean, false, fastForward, check.Conflicts, null);
+        var gate = await BranchRules.CheckAsync(c, repo, pull.BaseBranch, head, ct);
+        return new Mergeability(check.Clean, false, fastForward, check.Conflicts, null, gate);
     }
 
     /// <summary>Merges a pull request (people who may write the base): a merge commit, one squashed commit or a fast-forward. The message of a refusal, or null.</summary>
@@ -305,6 +312,13 @@ public static class PullRequests
         if (await GitReader.IsAncestorAsync(dir, head, baseCommit, ct))
         {
             return Text.T("Pulls.UpToDate");
+        }
+
+        // the checks the base branch requires, at the head that is merged now
+        var gate = await BranchRules.CheckAsync(c, repo, pull.BaseBranch, head, ct);
+        if (!gate.Passed)
+        {
+            return Text.T("Pulls.ChecksMissing", string.Join(", ", gate.Missing));
         }
 
         var mergeBase = await GitReader.MergeBaseAsync(dir, baseCommit, head, ct);

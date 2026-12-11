@@ -43,6 +43,19 @@
     </div>
 </section>
 
+@if (Model.Checks.Statuses.Count > 0)
+{
+    <section class="mat-card mg-merge" aria-labelledby="checks-title">
+        <div class="mat-card__head">
+            <h2 class="mat-card__title" id="checks-title">@Ui.Icon("list-checks")@L["Statuses.Title"]</h2>
+            <partial name="Repo/_StatusIcon" model="@Model.Checks.State" />
+        </div>
+        <div class="mat-card__body">
+            <partial name="Repo/_Checks" model="@((Model.Checks.Statuses, (IReadOnlyList<string>)[]))" />
+        </div>
+    </section>
+}
+
 <div class="mat-actions">
     <a class="mat-btn mat-btn--secondary" href="@r.Url/src/@c.Id">@Ui.Icon("folder-open")<span>@L["Commits.Browse"]</span></a>
     <a class="mat-btn mat-btn--ghost" href="@r.Url/commits">@Ui.Icon("back")<span>@L["Commits.All"]</span></a>

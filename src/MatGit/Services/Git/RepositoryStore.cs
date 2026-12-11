@@ -12,9 +12,14 @@ public sealed class RepositoryStore
         Directory.CreateDirectory(Root);
         Incoming = Path.Combine(Root, ".incoming");
         Directory.CreateDirectory(Incoming);
+        Hooks = Path.GetFullPath(Path.Combine(dataDirectory, "hooks"));
+        GitHooks.Write(Hooks);
     }
 
     public string Root { get; }
+
+    /// <summary>The hooks of a push over HTTP (<see cref="GitHooks.PreReceive"/>, written at every start), outside the repositories so nobody pushes a hook of their own.</summary>
+    public string Hooks { get; }
 
     /// <summary>A folder for repositories being made (an import, a fork): they are moved into place only when they are complete.</summary>
     public string Incoming { get; }

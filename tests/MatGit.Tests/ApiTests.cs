@@ -210,6 +210,77 @@ public sealed class ApiTests : IAsyncLifetime
         Assert.False(Assert.Single(onlyPulls.EnumerateArray()).GetProperty("pull_request").GetProperty("merged").GetBoolean());
     }
 
+    [DbFact]
+    public async Task Statuses_are_reported_by_writers_and_read_by_readers()
+    {
+        var (write, read) = await TokensAsync("Ada");
+        var (bobToken, _) = await TokensAsync("Bob");
+        using var ada = Client("token " + write);
+        using var reader = Client("token " + read);
+        using var bob = Client("token " + bobToken);
+        Assert.Equal(HttpStatusCode.Created, (await ada.PostAsync("/api/v1/user/repos", Body(new { name = "ci", auto_init = true }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await ada.PostAsync("/api/v1/user/repos", Body(new { name = "secret", auto_init = true, @private = true }))).StatusCode);
+        var sha = (await JsonAsync(await ada.GetAsync("/api/v1/repos/ada/ci/branches/main"))).GetProperty("commit").GetProperty("id").GetString()!;
+
+        // a writer reports; the answer is Gitea's CommitStatus
+        var build = await ada.PostAsync($"/api/v1/repos/ada/ci/statuses/{sha}",
+            Body(new { state = "success", context = "ci/build", target_url = "https://ci.example.com/runs/1", description = "Built" }));
+        Assert.Equal(HttpStatusCode.Created, build.StatusCode);
+        var status = await JsonAsync(build);
+        Assert.Equal("success", status.GetProperty("state").GetString());
+        Assert.Equal("ci/build", status.GetProperty("context").GetString());
+        Assert.Equal("ada", status.GetProperty("creator").GetProperty("login").GetString());
+        Assert.Equal(HttpStatusCode.Created, (await ada.PostAsync($"/api/v1/repos/ada/ci/statuses/{sha}", Body(new { state = "failure", context = "ci/lint" }))).StatusCode);
+
+        // the combined state is the worst of the newest report of each check; by the commit or by the branch
+        var combined = await JsonAsync(await reader.GetAsync($"/api/v1/repos/ada/ci/commits/{sha}/status"));
+        Assert.Equal("failure", combined.GetProperty("state").GetString());
+        Assert.Equal(2, combined.GetProperty("total_count").GetInt32());
+        Assert.Equal(sha, combined.GetProperty("sha").GetString());
+        Assert.Equal(HttpStatusCode.Created, (await ada.PostAsync($"/api/v1/repos/ada/ci/statuses/{sha}", Body(new { state = "success", context = "ci/lint" }))).StatusCode);
+        Assert.Equal("success", (await JsonAsync(await bob.GetAsync("/api/v1/repos/ada/ci/commits/main/status"))).GetProperty("state").GetString());
+
+        // every report is kept, newest first, and can be filtered by state
+        var all = await reader.GetAsync($"/api/v1/repos/ada/ci/statuses/{sha}");
+        Assert.Equal("3", all.Headers.GetValues("X-Total-Count").Single());
+        Assert.Equal("ci/lint", (await JsonAsync(all))[0].GetProperty("context").GetString());
+        Assert.Single((await JsonAsync(await reader.GetAsync($"/api/v1/repos/ada/ci/commits/main/statuses?state=failure"))).EnumerateArray());
+        Assert.Equal("pending", (await JsonAsync(await ada.GetAsync("/api/v1/repos/ada/secret/commits/main/status"))).GetProperty("state").GetString());
+
+        // who may not report: a token that only reads, a reader of the repository; nobody sees what they may not read; what is wrong is 422
+        Assert.Equal(HttpStatusCode.Forbidden, (await reader.PostAsync($"/api/v1/repos/ada/ci/statuses/{sha}", Body(new { state = "success" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await bob.PostAsync($"/api/v1/repos/ada/ci/statuses/{sha}", Body(new { state = "success" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await bob.GetAsync("/api/v1/repos/ada/secret/commits/main/status")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await bob.PostAsync("/api/v1/repos/ada/secret/statuses/main", Body(new { state = "success" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await ada.PostAsync($"/api/v1/repos/ada/ci/statuses/{sha}", Body(new { state = "green" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await ada.PostAsync("/api/v1/repos/ada/ci/statuses/0000000", Body(new { state = "success" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await ada.GetAsync("/api/v1/repos/ada/ci/commits/nothing/status")).StatusCode);
+
+        // a branch shows what its rules require; a branch with a slash is written feature%2Fx
+        Assert.True((await JsonAsync(await ada.GetAsync("/api/v1/repos/ada/ci/branches/main"))).GetProperty("user_can_push").GetBoolean());
+        using (var scope = _factory!.Services.CreateScope())
+        {
+            var c = new GitContext(scope.ServiceProvider.GetRequiredService<AppDbContext>(), scope.ServiceProvider.GetRequiredService<RepositoryStore>());
+            var actor = await _database!.ActorAsync(await _database.Db.Users.FindAsync(await UserIdAsync("ada")) ?? throw new InvalidOperationException());
+            var repo = (await Repositories.FindAsync(c, actor, "ada", "ci"))!;
+            Assert.Empty((await FileEditor.SaveAsync(c, actor, repo, new FileEdit("main", null, "x.md", "x\n", "X", "feature/x"), CancellationToken.None)).Errors);
+            Assert.Empty((await BranchRules.SaveAsync(c, actor, repo, null, new BranchRuleInput("main", true, true, true, "ci/build"))).Errors);
+        }
+
+        Assert.Equal(HttpStatusCode.Created, (await ada.PostAsync("/api/v1/repos/ada/ci/statuses/feature%2Fx", Body(new { state = "success", context = "ci/build" }))).StatusCode);
+        Assert.Equal("success", (await JsonAsync(await reader.GetAsync("/api/v1/repos/ada/ci/commits/feature%2Fx/status"))).GetProperty("state").GetString());
+        var writable = await JsonAsync(await ada.GetAsync("/api/v1/repos/ada/ci/branches/main"));
+        Assert.False(writable.GetProperty("user_can_push").GetBoolean());
+        Assert.True(writable.GetProperty("user_can_merge").GetBoolean());
+
+        var branch = await JsonAsync(await reader.GetAsync("/api/v1/repos/ada/ci/branches/main"));
+        Assert.True(branch.GetProperty("protected").GetBoolean());
+        Assert.True(branch.GetProperty("enable_status_check").GetBoolean());
+        Assert.Equal("ci/build", Assert.Single(branch.GetProperty("status_check_contexts").EnumerateArray()).GetString());
+        Assert.False(branch.GetProperty("user_can_push").GetBoolean());
+        Assert.Equal("main", branch.GetProperty("effective_branch_protection_name").GetString());
+    }
+
     /// <summary>A person with a token that writes and one that only reads.</summary>
     private async Task<(string Write, string Read)> TokensAsync(string name)
     {

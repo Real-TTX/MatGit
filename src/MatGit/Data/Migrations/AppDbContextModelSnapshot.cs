@@ -146,6 +146,55 @@ namespace MatGit.Data.Migrations
                     b.ToTable("Activity", (string)null);
                 });
 
+            modelBuilder.Entity("MatGit.Data.BranchRule", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("BlockDeletion")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("BlockForcePush")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("CreateUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Pattern")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<long>("RepositoryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<bool>("RequirePullRequest")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("RequiredChecks")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("UpdateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("UpdateUserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RepositoryId", "Pattern")
+                        .IsUnique();
+
+                    b.ToTable("BranchRule", (string)null);
+                });
+
             modelBuilder.Entity("MatGit.Data.Collaborator", b =>
                 {
                     b.Property<long>("Id")
@@ -183,6 +232,62 @@ namespace MatGit.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Collaborator", (string)null);
+                });
+
+            modelBuilder.Entity("MatGit.Data.CommitStatus", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("CommitId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("Context")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("CreateUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("CreatorId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<long>("RepositoryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("State")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TargetUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("UpdateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("UpdateUserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatorId");
+
+                    b.HasIndex("RepositoryId", "CommitId", "Context", "Id");
+
+                    b.ToTable("CommitStatus", (string)null);
                 });
 
             modelBuilder.Entity("MatGit.Data.Issue", b =>
@@ -802,6 +907,10 @@ namespace MatGit.Data.Migrations
                     b.Property<bool>("UsersCreateOrganizations")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("WebhookHosts")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
                     b.HasKey("Id");
 
                     b.ToTable("SystemSetting", (string)null);
@@ -1117,6 +1226,17 @@ namespace MatGit.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("MatGit.Data.BranchRule", b =>
+                {
+                    b.HasOne("MatGit.Data.Repository", "Repository")
+                        .WithMany()
+                        .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Repository");
+                });
+
             modelBuilder.Entity("MatGit.Data.Collaborator", b =>
                 {
                     b.HasOne("MatGit.Data.Repository", "Repository")
@@ -1134,6 +1254,24 @@ namespace MatGit.Data.Migrations
                     b.Navigation("Repository");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("MatGit.Data.CommitStatus", b =>
+                {
+                    b.HasOne("MatGit.Data.User", "Creator")
+                        .WithMany()
+                        .HasForeignKey("CreatorId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("MatGit.Data.Repository", "Repository")
+                        .WithMany()
+                        .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Creator");
+
+                    b.Navigation("Repository");
                 });
 
             modelBuilder.Entity("MatGit.Data.Issue", b =>

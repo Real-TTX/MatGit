@@ -448,6 +448,86 @@ public enum WebhookEvents
 
     /// <summary><c>issue_comment</c>: a comment of an issue or a pull request written, changed or deleted.</summary>
     IssueComment = 8,
+
+    /// <summary><c>status</c>: a CI system or a tool reported the state of a commit (<see cref="CommitStatus"/>).</summary>
+    Status = 16,
+}
+
+/// <summary>The state of a check of a commit, with the names of Gitea and GitHub. The order is from bad to good: the worst state of several is the one they add up to.</summary>
+public enum CommitState
+{
+    /// <summary>The check itself broke (not the code).</summary>
+    Error = 0,
+
+    /// <summary>The check ran and the code failed it.</summary>
+    Failure = 1,
+
+    /// <summary>Passed with a warning (Gitea's state; it does not satisfy a required check).</summary>
+    Warning = 2,
+
+    /// <summary>Waiting or running.</summary>
+    Pending = 3,
+
+    Success = 4,
+}
+
+/// <summary>
+/// A state a CI system or a tool reported for a commit (<c>POST /api/v1/repos/{owner}/{repo}/statuses/{sha}</c>, as in Gitea and GitHub). Every report is a row of its
+/// own; the newest one of a <see cref="Context"/> is the state of that check, the worst of those is the state of the commit (<see cref="Services.CommitStatuses"/>).
+/// </summary>
+public sealed class CommitStatus : Entity
+{
+    public long RepositoryId { get; set; }
+
+    public Repository? Repository { get; set; }
+
+    /// <summary>The full id of the commit (40 or 64 hex digits, lower case).</summary>
+    public string CommitId { get; set; } = string.Empty;
+
+    /// <summary>The name of the check (<c>ci/build</c>, <c>tests</c>); <c>default</c> when the reporter gave none.</summary>
+    public string Context { get; set; } = "default";
+
+    public CommitState State { get; set; } = CommitState.Pending;
+
+    /// <summary>Where the check can be seen (the run of the CI); http or https only.</summary>
+    public string? TargetUrl { get; set; }
+
+    public string? Description { get; set; }
+
+    /// <summary>Who reported it (the person of the token); null once the account was erased.</summary>
+    public long? CreatorId { get; set; }
+
+    public User? Creator { get; set; }
+}
+
+/// <summary>
+/// A rule for the branches of a repository whose name matches <see cref="Pattern"/> (<c>main</c>, <c>release/*</c>): what a push may not do and what a pull request into
+/// them needs. Several rules that match a branch add up. git over HTTP and SSH enforce it with a <c>pre-receive</c> hook (<see cref="Services.Git.GitHooks"/>), the
+/// browser and the merge of a pull request in the business layer (<see cref="Services.BranchRules"/>).
+/// </summary>
+public sealed class BranchRule : Entity
+{
+    public long RepositoryId { get; set; }
+
+    public Repository? Repository { get; set; }
+
+    /// <summary>The name of a branch, or a pattern where <c>*</c> stands for any text (also <c>/</c>).</summary>
+    public string Pattern { get; set; } = string.Empty;
+
+    /// <summary>No push that rewrites the branch (its old commit is not part of the new one).</summary>
+    public bool BlockForcePush { get; set; } = true;
+
+    /// <summary>Nobody deletes the branch (by a push, in the browser, after a merge).</summary>
+    public bool BlockDeletion { get; set; } = true;
+
+    /// <summary>
+    /// Once the branch is there, it changes only by merging a pull request in MatGit: no push, no commit in the browser. Making it is allowed (the first push of a
+    /// repository, a new release branch), as on GitHub.
+    /// </summary>
+    public bool RequirePullRequest { get; set; }
+
+    /// <summary>The checks (<see cref="CommitStatus.Context"/>) that must be <see cref="CommitState.Success"/> at the head of a pull request before it is merged; one per line.</summary>
+    public string? RequiredChecks { get; set; }
 }
 
 /// <summary>Where a delivery of a webhook is.</summary>
@@ -618,6 +698,12 @@ public sealed class SystemSetting : Entity
 
     /// <summary>An import may read from addresses in the local network (off: only addresses on the internet, so nobody reads the services next to MatGit).</summary>
     public bool ImportFromLocalNetwork { get; set; }
+
+    /// <summary>
+    /// The hosts a webhook may post to although they are in the local network (a CI next to MatGit: <c>jenkins</c>, <c>ci.home.lan</c>, <c>10.0.0.5</c>), one per line,
+    /// while <see cref="ImportFromLocalNetwork"/> is off; null = none.
+    /// </summary>
+    public string? WebhookHosts { get; set; }
 
     /// <summary>The port of SSH in the clone addresses, when people reach it at another one than MatGit listens on (22 behind a router); null = that one.</summary>
     public int? SshPort { get; set; }

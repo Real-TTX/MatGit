@@ -28,6 +28,8 @@ public sealed class WebhookEditModel : RepoPageModel
 
     [BindProperty] public bool Comments { get; set; }
 
+    [BindProperty] public bool Statuses { get; set; }
+
     [BindProperty] public bool IsActive { get; set; } = true;
 
     public override string Tab => "settings";
@@ -61,6 +63,7 @@ public sealed class WebhookEditModel : RepoPageModel
                 IssueEvents = Existing.Events.HasFlag(WebhookEvents.Issues);
                 PullRequests = Existing.Events.HasFlag(WebhookEvents.PullRequest);
                 Comments = Existing.Events.HasFlag(WebhookEvents.IssueComment);
+                Statuses = Existing.Events.HasFlag(WebhookEvents.Status);
                 IsActive = Existing.IsActive;
             }
         }
@@ -75,7 +78,7 @@ public sealed class WebhookEditModel : RepoPageModel
     public async Task<IActionResult> OnPostAsync()
     {
         var events = (Push ? WebhookEvents.Push : 0) | (IssueEvents ? WebhookEvents.Issues : 0) | (PullRequests ? WebhookEvents.PullRequest : 0)
-                     | (Comments ? WebhookEvents.IssueComment : 0);
+                     | (Comments ? WebhookEvents.IssueComment : 0) | (Statuses ? WebhookEvents.Status : 0);
         var (saved, errors) = await Webhooks.SaveAsync(Git, Actor, Repo, Id, new WebhookInput(Address, Secret, ClearSecret, events, IsActive), HttpContext.RequestAborted);
         if (saved is null)
         {

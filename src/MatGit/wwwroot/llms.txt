@@ -32,8 +32,11 @@ Public repositories of public owners can be read without an account (unless the 
 
 - Git over HTTP under `/{owner}/{repo}.git` (`info/refs`, `git-upload-pack`, `git-receive-pack`).
 - Git over SSH (OpenSSH's sshd, port 7022; the port shown in the clone addresses is set on Administration → System, or by the variable `Ssh__PublicPort`, which then wins).
-- `/api/v1`: a REST API modelled on the Gitea API (the person, repositories, branches, labels, issues with comments, pull requests), with an access token
+- `/api/v1`: a REST API modelled on the Gitea API (the person, repositories, branches, labels, issues with comments, pull requests, the statuses of commits that
+  CI systems report), with an access token
   (`Authorization: token mgt_…`); tools written for Gitea, such as `tea`, work with it.
-- Webhooks per repository (`push`, `issues`, `pull_request`, `issue_comment`): JSON in the shapes of Gitea, signed with HMAC-SHA256 (`X-MatGit-Signature-256`).
+- Webhooks per repository (`push`, `issues`, `pull_request`, `issue_comment`, `status`): JSON in the shapes of Gitea, signed with HMAC-SHA256 (`X-MatGit-Signature-256`).
+- Branch rules per repository (no force push, no deletion, changes only through pull requests, required checks before a merge), enforced for git over HTTP and
+  SSH by a `pre-receive` hook of MatGit, and in the browser.
 - `/api`: the Mat platform contract (description, health, state, settings, actions, connections) for Mattiverse and other consumers.
 - Sign-in through MatIdentity (OpenID Connect) and mail through MatSMTP, both optional.

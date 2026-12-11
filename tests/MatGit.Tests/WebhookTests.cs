@@ -118,7 +118,7 @@ public sealed class WebhookTests
         await AllowLocalAsync(t, true);
         var ada = await t.ActorAsync(await t.AddUserAsync("Ada"));
         var (repo, _) = await Repositories.CreateAsync(c, ada, new RepoInput(ada.OwnerId!.Value, "notes", string.Empty, false, true, string.Empty, "main"));
-        var all = WebhookEvents.Push | WebhookEvents.Issues | WebhookEvents.PullRequest | WebhookEvents.IssueComment;
+        var all = WebhookEvents.Push | WebhookEvents.Issues | WebhookEvents.PullRequest | WebhookEvents.IssueComment | WebhookEvents.Status;
         var (hook, _) = await Webhooks.SaveAsync(c, ada, repo!, null, new WebhookInput("http://127.0.0.1:9/all", string.Empty, false, all, true));
         var (onlyPush, _) = await Webhooks.SaveAsync(c, ada, repo!, null, new WebhookInput("http://127.0.0.1:9/push", string.Empty, false, WebhookEvents.Push, true));
         var (inactive, _) = await Webhooks.SaveAsync(c, ada, repo!, null, new WebhookInput("http://127.0.0.1:9/off", string.Empty, false, all, false));
@@ -180,6 +180,20 @@ public sealed class WebhookTests
         var basePush = await LastAsync(t, hook.Value, "push");
         Assert.Equal("refs/heads/main", basePush.GetProperty("ref").GetString());
         Assert.Equal(merged.GetProperty("pull_request").GetProperty("merge_commit_sha").GetString(), basePush.GetProperty("after").GetString());
+
+        // a check reported for the merge commit
+        var mergeCommit = merged.GetProperty("pull_request").GetProperty("merge_commit_sha").GetString()!;
+        var (status, statusErrors) = await CommitStatuses.CreateAsync(c, ada, repo, mergeCommit, new StatusInput("failure", "https://ci.example.com/runs/7", "Red", "ci/build"), None);
+        Assert.Empty(statusErrors);
+        var reported = await LastAsync(t, hook.Value, "status");
+        Assert.Equal(status!.Id, reported.GetProperty("id").GetInt64());
+        Assert.Equal(mergeCommit, reported.GetProperty("sha").GetString());
+        Assert.Equal("failure", reported.GetProperty("state").GetString());
+        Assert.Equal("ci/build", reported.GetProperty("context").GetString());
+        Assert.Equal("https://ci.example.com/runs/7", reported.GetProperty("target_url").GetString());
+        Assert.Equal(mergeCommit, reported.GetProperty("commit").GetProperty("id").GetString());
+        Assert.Equal("ada/notes", reported.GetProperty("repository").GetProperty("full_name").GetString());
+        Assert.Equal("ada", reported.GetProperty("sender").GetProperty("login").GetString());
 
         // the hook that takes pushes only got pushes, the inactive one nothing; every delivery waits in the queue
         Assert.All(await t.Db.WebhookDeliveries.AsNoTracking().Where(d => d.WebhookId == onlyPush.Value).Select(d => d.Event).ToListAsync(), e => Assert.Equal("push", e));
@@ -245,6 +259,18 @@ public sealed class WebhookTests
             Assert.Equal("local-network", third.Error);
             Assert.Null(third.StatusCode);
             Assert.Equal(2, receiver.Received.Count);
+
+            receiver.Status = 202;
+
+            // a host System lists reaches the receiver with the local network closed; another name of the same machine does not
+            var settings = await SettingsStore.LoadAsync(t.Db);
+            settings.WebhookHosts = "jenkins\n" + new Uri(receiver.Url).Host;
+            await t.Db.SaveChangesAsync();
+            Assert.Null(await Webhooks.CheckUrlAsync(t.Db, receiver.Url, None));
+            Assert.NotNull(await Webhooks.CheckUrlAsync(t.Db, receiver.Url.Replace(new Uri(receiver.Url).Host, "localhost", StringComparison.Ordinal), None));
+            var fourth = await DoneAsync(t, (await Webhooks.RedeliverAsync(c, ada, repo!, first.Value))!.Value);
+            Assert.Equal(DeliveryState.Succeeded, fourth.State);
+            Assert.Equal(3, receiver.Received.Count);
         }
         finally
         {

@@ -1,3 +1,4 @@
+using MatGit.Data;
 using MatGit.Services.Git;
 
 namespace MatGit.Services;
@@ -6,7 +7,7 @@ namespace MatGit.Services;
 public sealed record RefDialogModel(string Id, RefPath Current, IReadOnlyList<string> Branches, IReadOnlyList<string> Tags, string DefaultBranch, Func<string, string> Link);
 
 /// <summary>A list of commits (partial <c>Repo/_CommitList</c>).</summary>
-public sealed record CommitListModel(RepoView Repo, IReadOnlyList<GitCommit> Commits, string Zone);
+public sealed record CommitListModel(RepoView Repo, IReadOnlyList<GitCommit> Commits, string Zone, IReadOnlyDictionary<string, CommitState>? States = null);
 
 /// <summary>A diff (partial <c>Repo/_Diff</c>): the repository, the diff, the commit the files are shown at (null: no links to the files).</summary>
 public sealed record DiffModel(RepoView Repo, GitDiff Diff, string? At);

@@ -151,6 +151,26 @@ public static class WebhookPayloads
         };
     }
 
+    /// <summary>A report of a check (<c>status</c>): its state, and the commit it is about (with its whole message).</summary>
+    public static async Task<ApiStatusPayload> StatusAsync(GitContext c, Actor actor, RepoView repo, StatusView status, CancellationToken ct)
+    {
+        var commit = await GitReader.CommitAsync(c.PathOf(repo.Id), status.CommitId, ct);
+        return new ApiStatusPayload
+        {
+            Id = status.Id,
+            Sha = status.CommitId,
+            State = CommitStatuses.Name(status.State),
+            Context = status.Context,
+            Description = status.Description ?? string.Empty,
+            TargetUrl = status.TargetUrl ?? string.Empty,
+            Commit = commit is null ? null : (await ApiShapes.CommitsAsync(c, repo, [commit], withFiles: false, ct))[0],
+            CreatedAt = ApiShapes.Utc(status.Created),
+            UpdatedAt = ApiShapes.Utc(status.Updated),
+            Repository = await ApiShapes.RepositoryAsync(c, Viewer, repo, ct),
+            Sender = await ApiShapes.ActorAsync(c, Viewer, actor, ct),
+        };
+    }
+
     /// <summary>The test of a webhook of an empty repository: the webhook itself.</summary>
     public static async Task<ApiPingPayload> PingAsync(GitContext c, Actor actor, RepoView repo, Webhook hook, CancellationToken ct) => new()
     {

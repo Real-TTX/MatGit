@@ -30,7 +30,7 @@
 
 @if (Model.Chosen && c is null)
 {
-    <div class="mat-alert mat-alert--warn" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@L["Pulls.Branch.Unknown"]</div></div>
+    <div class="mat-alert mat-alert--warning" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@L["Pulls.Branch.Unknown"]</div></div>
 }
 else if (c is not null)
 {
@@ -42,7 +42,7 @@ else if (c is not null)
     {
         if (c.Merge is { Clean: false } conflict)
         {
-            <div class="mat-alert mat-alert--warn" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@L["Pulls.WillConflict", string.Join(", ", conflict.Conflicts.Take(5))]</div></div>
+            <div class="mat-alert mat-alert--warning" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@L["Pulls.WillConflict", string.Join(", ", conflict.Conflicts.Take(5))]</div></div>
         }
         else
         {

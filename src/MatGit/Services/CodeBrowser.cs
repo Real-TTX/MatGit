@@ -309,6 +309,11 @@ public static class CodeBrowser
             return Text.T("Branches.Unknown");
         }
 
+        if (await BranchRules.RefuseAsync(c.Db, repo.Id, branch, delete: true, ct) is { } refused)
+        {
+            return refused;
+        }
+
         if (!await GitWriter.DeleteRefAsync(dir, "refs/heads/" + branch, before, ct))
         {
             return Text.T("Branches.Moved");
