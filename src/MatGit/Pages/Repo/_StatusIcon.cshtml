@@ -1,0 +1,15 @@
+@model CommitState?
+@* the state of the checks of a commit as one icon in its colour (CommitStatuses); nothing when no check reported anything *@
+@if (Model is { } state)
+{
+    var name = CommitStatuses.Name(state);
+    var label = L["Statuses.State." + name].Value;
+    var icon = state switch
+    {
+        CommitState.Success => "check-circle",
+        CommitState.Pending => "clock",
+        CommitState.Warning => "alert",
+        _ => "x-circle",
+    };
+    <span class="mg-status mg-status--@name" data-tip="@label">@Ui.Icon(icon)<span class="mat-sr-only">@label</span></span>
+}

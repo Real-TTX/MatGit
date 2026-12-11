@@ -33,9 +33,21 @@ public sealed class PullModel : RepoPageModel
 
     public IReadOnlyList<GitCommit> Commits { get; private set; } = [];
 
+    /// <summary>What the checks of each commit of the tab Commits add up to.</summary>
+    public IReadOnlyDictionary<string, CommitState> States { get; private set; } = new Dictionary<string, CommitState>();
+
     public GitDiff Diff { get; private set; } = GitDiff.Empty;
 
     public Mergeability? Merge { get; private set; }
+
+    /// <summary>The checks of the head of the pull request (the newest report of each), or null when it has no head.</summary>
+    public CombinedStatus? Checks { get; private set; }
+
+    /// <summary>The checks the base branch requires before a merge (its branch rules).</summary>
+    public IReadOnlyList<string> Required { get; private set; } = [];
+
+    /// <summary>Does a rule keep the head branch (no deletion)? Then the merge does not offer to delete it.</summary>
+    public bool HeadKept { get; private set; }
 
     public List<Choice> Styles { get; private set; } = [];
 
@@ -57,6 +69,7 @@ public sealed class PullModel : RepoPageModel
     {
         var ct = HttpContext.RequestAborted;
         Commits = await PullRequests.CommitsAsync(Git, Repo, Pull, ct);
+        States = await CommitStatuses.StatesAsync(Git.Db, Repo.Id, Commits.Select(x => x.Id), ct);
         if (View == "files")
         {
             Diff = await PullRequests.DiffAsync(Git, Repo, Pull, ct);
@@ -64,9 +77,12 @@ public sealed class PullModel : RepoPageModel
         else if (View == "conversation")
         {
             Timeline = await PullRequests.TimelineAsync(Git, Actor, Repo, Number, ct);
+            Checks = Pull.HeadCommit is { } head ? await CommitStatuses.CombinedAsync(Git, Repo, head, ct) : null;
+            Required = Pull.IsMerged || Pull.Issue.IsClosed ? [] : (await BranchRules.ForBranchAsync(Git.Db, Repo.Id, Pull.BaseBranch, ct)).RequiredChecks;
             if (Repo.CanWrite && !Pull.IsMerged && !Pull.Issue.IsClosed)
             {
                 Merge = await PullRequests.MergeabilityAsync(Git, Repo, Pull, ct);
+                HeadKept = (await BranchRules.ForBranchAsync(Git.Db, Pull.HeadRepositoryId, Pull.HeadBranch, ct)).BlockDeletion;
                 Styles =
                 [
                     new(nameof(MergeStyle.Merge), Text.T("Pulls.Style.Merge"), Text.T("Pulls.Style.Merge.Hint")),

@@ -335,12 +335,53 @@ public static class ApiShapes
         return list;
     }
 
-    public static ApiBranch Branch(RepoView repo, string name, ApiPayloadCommit commit) => new()
+    /// <summary>A branch with what its rules say (<see cref="BranchRules"/>): protected when any rule matches it, the checks a merge into it needs.</summary>
+    public static ApiBranch Branch(RepoView repo, string name, ApiPayloadCommit commit, IReadOnlyList<BranchRuleView> rules)
     {
-        Name = name,
-        Commit = commit,
-        UserCanPush = repo.CanWrite,
-        UserCanMerge = repo.CanWrite,
+        var protection = BranchRules.For(rules, name);
+        return new ApiBranch
+        {
+            Name = name,
+            Commit = commit,
+            Protected = protection.Any,
+            EnableStatusCheck = protection.RequiredChecks.Count > 0,
+            StatusCheckContexts = protection.RequiredChecks,
+            UserCanPush = repo.CanWrite && !protection.RequirePullRequest,
+            UserCanMerge = repo.CanWrite,
+            EffectiveBranchProtectionName = rules.FirstOrDefault(r => BranchRules.Matches(r.Pattern, name))?.Pattern ?? string.Empty,
+        };
+    }
+
+    // ---- statuses ----
+
+    /// <summary>Reports of checks, with the person who reported each (as the viewer may see them).</summary>
+    public static async Task<List<ApiCommitStatus>> StatusesAsync(GitContext c, Actor viewer, RepoView repo, IReadOnlyList<StatusView> statuses, CancellationToken ct)
+    {
+        var users = await UsersAsync(c, viewer, statuses.Where(s => s.CreatorId is not null).Select(s => s.CreatorId!.Value), ct);
+        return statuses.Select(s => new ApiCommitStatus
+        {
+            Id = s.Id,
+            State = CommitStatuses.Name(s.State),
+            TargetUrl = s.TargetUrl ?? string.Empty,
+            Description = s.Description ?? string.Empty,
+            Url = $"{ApiRoot(c)}/repos/{repo.FullName}/statuses/{s.CommitId}",
+            Context = s.Context,
+            Creator = Person(users, s.CreatorId),
+            CreatedAt = Utc(s.Created),
+            UpdatedAt = Utc(s.Updated),
+        }).ToList();
+    }
+
+    /// <summary>The checks of a commit together: the newest report of each, and the worst state of them (<c>pending</c> when there is none, as GitHub answers).</summary>
+    public static async Task<ApiCombinedStatus> CombinedAsync(GitContext c, Actor viewer, RepoView repo, CombinedStatus combined, CancellationToken ct) => new()
+    {
+        State = CommitStatuses.Name(combined.State ?? CommitState.Pending),
+        Sha = combined.CommitId,
+        TotalCount = combined.Statuses.Count,
+        Statuses = await StatusesAsync(c, viewer, repo, combined.Statuses, ct),
+        Repository = await RepositoryAsync(c, viewer, repo, ct),
+        CommitUrl = $"{ApiRoot(c)}/repos/{repo.FullName}/git/commits/{combined.CommitId}",
+        Url = $"{ApiRoot(c)}/repos/{repo.FullName}/commits/{combined.CommitId}/status",
     };
 
     /// <summary>The user names of the accounts of commit addresses (their own address, or the address MatGit gives commits of the browser).</summary>

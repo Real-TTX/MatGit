@@ -529,6 +529,76 @@ public sealed record ApiVersion(string Version);
 
 public sealed record ApiCreateRepoOption(string? Name, string? Description, bool? Private, bool? AutoInit, string? Gitignores, string? DefaultBranch);
 
+/// <summary>A report of a check of a commit (Gitea's <c>CommitStatus</c>).</summary>
+public sealed record ApiCommitStatus
+{
+    public long Id { get; init; }
+
+    /// <summary><c>pending</c>, <c>success</c>, <c>error</c>, <c>failure</c> or <c>warning</c>.</summary>
+    public string State { get; init; } = string.Empty;
+
+    public string TargetUrl { get; init; } = string.Empty;
+
+    public string Description { get; init; } = string.Empty;
+
+    public string Url { get; init; } = string.Empty;
+
+    public string Context { get; init; } = string.Empty;
+
+    public ApiUser Creator { get; init; } = new();
+
+    public DateTimeOffset CreatedAt { get; init; }
+
+    public DateTimeOffset UpdatedAt { get; init; }
+}
+
+/// <summary>The checks of a commit together (Gitea's <c>CombinedStatus</c>): the newest report of each and the worst state of them.</summary>
+public sealed record ApiCombinedStatus
+{
+    public string State { get; init; } = string.Empty;
+
+    public string Sha { get; init; } = string.Empty;
+
+    public int TotalCount { get; init; }
+
+    public IReadOnlyList<ApiCommitStatus> Statuses { get; init; } = [];
+
+    public ApiRepository Repository { get; init; } = new();
+
+    public string CommitUrl { get; init; } = string.Empty;
+
+    public string Url { get; init; } = string.Empty;
+}
+
+/// <summary>The payload of <c>status</c> (Gitea's <c>CommitStatusPayload</c>, close to GitHub's): one report of a check and the commit it is about.</summary>
+public sealed record ApiStatusPayload
+{
+    public long Id { get; init; }
+
+    public string Sha { get; init; } = string.Empty;
+
+    public string State { get; init; } = string.Empty;
+
+    public string Context { get; init; } = string.Empty;
+
+    public string Description { get; init; } = string.Empty;
+
+    public string TargetUrl { get; init; } = string.Empty;
+
+    public ApiPayloadCommit? Commit { get; init; }
+
+    public DateTimeOffset CreatedAt { get; init; }
+
+    public DateTimeOffset UpdatedAt { get; init; }
+
+    public ApiRepository Repository { get; init; } = new();
+
+    public ApiUser Sender { get; init; } = new();
+}
+
+/// <summary>The body of a new report of a check (<c>POST …/statuses/{sha}</c>).</summary>
+public sealed record ApiCreateStatusOption(string? State, string? TargetUrl, string? Description, string? Context);
+
 public sealed record ApiCreateIssueOption(string? Title, string? Body, string? Assignee, IReadOnlyList<string>? Assignees, IReadOnlyList<long>? Labels, bool? Closed);
 
 public sealed record ApiEditIssueOption(string? Title, string? Body, string? State);

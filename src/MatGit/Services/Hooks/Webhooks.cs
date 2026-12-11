@@ -48,7 +48,8 @@ public static class Webhooks
 
     /// <summary>The events, with their names in the payloads and headers.</summary>
     public static readonly IReadOnlyList<(WebhookEvents Event, string Name)> Events =
-        [(WebhookEvents.Push, "push"), (WebhookEvents.Issues, "issues"), (WebhookEvents.PullRequest, "pull_request"), (WebhookEvents.IssueComment, "issue_comment")];
+        [(WebhookEvents.Push, "push"), (WebhookEvents.Issues, "issues"), (WebhookEvents.PullRequest, "pull_request"), (WebhookEvents.IssueComment, "issue_comment"),
+            (WebhookEvents.Status, "status")];
 
     public static IReadOnlyList<string> EventNames(WebhookEvents events) => Events.Where(e => events.HasFlag(e.Event)).Select(e => e.Name).ToList();
 
@@ -89,7 +90,7 @@ public static class Webhooks
             errors.Add(new FieldError(nameof(WebhookInput.Url), urlError));
         }
 
-        var events = input.Events & (WebhookEvents.Push | WebhookEvents.Issues | WebhookEvents.PullRequest | WebhookEvents.IssueComment);
+        var events = input.Events & (WebhookEvents.Push | WebhookEvents.Issues | WebhookEvents.PullRequest | WebhookEvents.IssueComment | WebhookEvents.Status);
         if (events == WebhookEvents.None)
         {
             errors.Add(new FieldError(nameof(WebhookInput.Events), Text.T("Webhooks.Events.Required")));
@@ -234,7 +235,8 @@ public static class Webhooks
             return Text.T("Webhooks.Url.UserInfo");
         }
 
-        if ((await SettingsStore.LoadAsync(db, ct)).ImportFromLocalNetwork)
+        var settings = await SettingsStore.LoadAsync(db, ct);
+        if (settings.ImportFromLocalNetwork || IsListedHost(settings.WebhookHosts, url))
         {
             return null;
         }
@@ -251,6 +253,25 @@ public static class Webhooks
 
         return addresses.Length == 0 || addresses.Any(Repositories.IsLocal) ? Text.T("Webhooks.Url.Local") : null;
     }
+
+    /// <summary>The most hosts of the local network System may list for webhooks.</summary>
+    public const int MaxHosts = 50;
+
+    /// <summary>
+    /// The hosts of the local network webhooks may post to (System, <see cref="SystemSetting.WebhookHosts"/>): one per line (or by commas or spaces), in lower case,
+    /// each once; an address in brackets loses them.
+    /// </summary>
+    public static List<string> ParseHosts(string? text)
+        => (text ?? string.Empty).Split(['\n', '\r', ',', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(h => h.Trim('[', ']').ToLowerInvariant()).Where(h => h.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+
+    /// <summary>Is this a host System may list: a name or an address, nothing else (no scheme, no port, no path)?</summary>
+    public static bool IsHost(string host) => host.Length <= 253 && Uri.CheckHostName(host) is not UriHostNameType.Unknown and not UriHostNameType.Basic;
+
+    /// <summary>Does an address name a host System lists for webhooks in the local network (its name as it is written in the address, not what it resolves to)?</summary>
+    public static bool IsListedHost(string? hosts, string url)
+        => !string.IsNullOrWhiteSpace(hosts) && Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            && ParseHosts(hosts).Contains(uri.Host.Trim('[', ']').ToLowerInvariant(), StringComparer.Ordinal);
 
     /// <summary>The address without its query (a token in it stays out of the log).</summary>
     public static string Address(string url) => Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.GetLeftPart(UriPartial.Path) : url;
@@ -334,6 +355,23 @@ public static class Webhooks
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Forget(c, ex, "issue_comment");
+        }
+    }
+
+    /// <summary>A check of a commit reported (<c>status</c>).</summary>
+    public static async Task StatusAsync(GitContext c, Actor actor, RepoView repo, StatusView status, CancellationToken ct)
+    {
+        try
+        {
+            var hooks = await HooksAsync(c, repo.Id, WebhookEvents.Status, ct);
+            if (hooks.Count > 0)
+            {
+                await QueueAsync(c, hooks, "status", null, await WebhookPayloads.StatusAsync(c, actor, repo, status, ct), isTest: false, ct);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Forget(c, ex, "status");
         }
     }
 
@@ -436,7 +474,8 @@ public static class Webhooks
         var secret = queue.Unprotect(hook.SecretProtected);
         var headers = Headers(delivery, hook.Id, secret is null ? null : Sign(secret, body));
         delivery.RequestHeaders = string.Join('\n', headers.Select(h => $"{h.Name}: {h.Value}"));
-        var allowLocal = (await SettingsStore.LoadAsync(c.Db, ct)).ImportFromLocalNetwork;
+        var settings = await SettingsStore.LoadAsync(c.Db, ct);
+        var allowLocal = settings.ImportFromLocalNetwork || IsListedHost(settings.WebhookHosts, delivery.Url);
         var watch = Stopwatch.StartNew();
         try
         {

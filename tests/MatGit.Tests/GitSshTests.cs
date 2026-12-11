@@ -191,6 +191,19 @@ public sealed class GitSshTests : IAsyncLifetime
             Assert.Equal("refs/heads/main", payload.RootElement.GetProperty("ref").GetString());
         }
 
+        // branch rules hold over SSH as over HTTP: git's pre-receive of the folder of SSH gets them from the app
+        Assert.Empty((await BranchRules.SaveAsync(c, actor, (await Repositories.GetAsync(c, actor, repo!.Id))!, null, new BranchRuleInput("main", true, true, false, null))).Errors);
+        Assert.Empty((await BranchRules.SaveAsync(c, actor, (await Repositories.GetAsync(c, actor, repo.Id))!, null, new BranchRuleInput("release/*", false, false, true, null))).Errors);
+        Assert.Equal(0, (await GitAsync(local, "ada", "-c", "user.name=Ada", "-c", "user.email=ada@example.com", "commit", "--allow-empty", "--amend", "-m", "Rewritten")).Code);
+        var forced = await GitAsync(local, "ada", "push", "--force", url, "main");
+        Assert.NotEqual(0, forced.Code);
+        Assert.Contains("main is protected: a force push is not allowed", forced.Error, StringComparison.Ordinal);
+        Assert.Equal(0, (await GitAsync(local, "ada", "push", url, "main:release/1")).Code);
+        Assert.Equal(0, (await GitAsync(local, "ada", "-c", "user.name=Ada", "-c", "user.email=ada@example.com", "commit", "--allow-empty", "-m", "More")).Code);
+        var direct = await GitAsync(local, "ada", "push", url, "main:release/1");
+        Assert.Contains("release/1 takes changes only through a pull request", direct.Error, StringComparison.Ordinal);
+        Assert.Equal(0, (await GitAsync(local, "ada", "push", url, "main:topic")).Code);
+
         // the key that only reads clones (protocol version 2) and cannot push
         var clone = await GitAsync(_work, "ada-ci", "-c", "protocol.version=2", "clone", url, "copy");
         Assert.True(clone.Code == 0, clone.Error);

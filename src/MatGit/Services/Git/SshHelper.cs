@@ -69,11 +69,24 @@ public static class SshHelper
         // a push: git's post-receive (the hooks of the folder of SSH, none of the repository) writes the refs it updated into a file of this push, so /done
         // reports exactly them and not what somebody else changed while this session was open
         var hooks = Path.Combine(folder, SshServer.HooksFolder);
+        var rules = answer.Ticket is null ? null : answer.Rules;
+        if (rules is not null && !File.Exists(Path.Combine(hooks, "pre-receive")))
+        {
+            // branch rules that could not be checked refuse the push rather than let it pass
+            await Console.Error.WriteLineAsync("MatGit cannot check the branch rules of this repository right now; try again in a moment.");
+            return 1;
+        }
+
         var pushed = answer.Ticket is not null && File.Exists(Path.Combine(hooks, "post-receive")) ? Path.GetTempFileName() : null;
-        var info = GitCli.StartInfo(dir, pushed is null ? [service[4..], dir] : ["-c", "core.hooksPath=" + hooks, service[4..], dir]);
+        var info = GitCli.StartInfo(dir, pushed is null && rules is null ? [service[4..], dir] : [.. GitHooks.HooksPath(hooks), service[4..], dir]);
         if (pushed is not null)
         {
             info.Environment[SshServer.PushedVariable] = pushed;
+        }
+
+        if (rules is not null)
+        {
+            info.Environment[GitHooks.RulesVariable] = rules;
         }
 
         info.RedirectStandardInput = false;

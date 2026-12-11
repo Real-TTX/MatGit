@@ -1,0 +1,11 @@
+@model RepoView
+@* how branch rules and checks work: patterns, who they bind, and how a CI system reports a check (the address of the API) *@
+<div class="mat-card mg-mt">
+    <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("info")@L["Rules.HowTo"]</h2></div>
+    <div class="mat-card__body mg-stack">
+        <p>@L["Rules.HowTo.Text"]</p>
+        <p>@L["Rules.HowTo.Checks"]</p>
+        <pre class="mg-pre mat-mono">POST /api/v1/repos/@Model.FullName/statuses/{sha}
+{ "state": "success", "context": "ci/build", "target_url": "https://…", "description": "…" }</pre>
+    </div>
+</div>

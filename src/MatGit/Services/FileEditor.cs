@@ -38,7 +38,7 @@ public static class FileEditor
         }
 
         var dir = c.PathOf(repo.Id);
-        var (branch, parent, error) = await TargetAsync(dir, repo, edit.Branch, edit.NewBranch, ct);
+        var (branch, parent, error) = await TargetAsync(c, dir, repo, edit.Branch, edit.NewBranch, ct);
         if (error is not null)
         {
             errors.Add(error);
@@ -100,7 +100,7 @@ public static class FileEditor
 
         var clean = GitNames.CleanPath(path);
         var dir = c.PathOf(repo.Id);
-        var (branch, parent, error) = await TargetAsync(dir, repo, branchName, newBranch, ct);
+        var (branch, parent, error) = await TargetAsync(c, dir, repo, branchName, newBranch, ct);
         if (error is not null || parent is null || string.IsNullOrEmpty(clean))
         {
             return (null, error?.Message ?? Text.T("Files.Path.Invalid"));
@@ -123,8 +123,12 @@ public static class FileEditor
         return (branch, null);
     }
 
-    /// <summary>The branch the commit goes to and the commit it builds on: the branch itself, or a new branch made from it; an empty repository starts its default branch.</summary>
-    private static async Task<(string Branch, string? Parent, FieldError? Error)> TargetAsync(string dir, RepoView repo, string branch, string newBranch, CancellationToken ct)
+    /// <summary>
+    /// The branch the commit goes to and the commit it builds on: the branch itself, or a new branch made from it; an empty repository starts its default branch. A branch
+    /// that is there and takes changes only through a pull request (<see cref="BranchRules"/>) takes no commit of the browser; making a branch is always allowed.
+    /// </summary>
+    private static async Task<(string Branch, string? Parent, FieldError? Error)> TargetAsync(GitContext c, string dir, RepoView repo, string branch, string newBranch,
+        CancellationToken ct)
     {
         if (repo.IsEmpty)
         {
@@ -145,7 +149,10 @@ public static class FileEditor
         var wanted = (newBranch ?? string.Empty).Trim();
         if (wanted.Length == 0)
         {
-            return (branch, parent, null);
+            // the message stands at the choice of the target: a new branch is the way out
+            return await BranchRules.RefuseAsync(c.Db, repo.Id, branch, delete: false, ct) is { } refused
+                ? (branch, null, new FieldError("Target", refused))
+                : (branch, parent, null);
         }
 
         if (!GitNames.IsRefName(wanted))

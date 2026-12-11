@@ -50,6 +50,13 @@ public sealed class FileEditModel : RepoPageModel
         }
 
         Branch = at.Ref;
+
+        // a branch that takes changes only through pull requests: the commit goes to a new branch from the start
+        if (HttpMethods.IsGet(Request.Method) && (await BranchRules.ForBranchAsync(Git.Db, Repo.Id, Branch, HttpContext.RequestAborted)).RequirePullRequest)
+        {
+            Target = "new";
+        }
+
         if (IsNew)
         {
             FilePath = at.Path.Length > 0 ? at.Path + "/" : string.Empty;

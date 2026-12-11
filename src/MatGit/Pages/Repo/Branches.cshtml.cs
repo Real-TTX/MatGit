@@ -1,10 +1,14 @@
+using MatGit.Data;
 using MatGit.Localization;
 using MatGit.Services;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MatGit.Pages.Repo;
 
-/// <summary>The branches: the default first, how far each is ahead of and behind it, its open pull request; people who may write delete a branch (never the default).</summary>
+/// <summary>
+/// The branches: the default first, how far each is ahead of and behind it, the state of the checks of its last commit, whether a rule protects it, its open pull
+/// request; people who may write delete a branch (never the default, never one a rule keeps).
+/// </summary>
 public sealed class BranchesModel : RepoPageModel
 {
     private const int PageSize = 30;
@@ -16,6 +20,12 @@ public sealed class BranchesModel : RepoPageModel
     public ToolbarModel Toolbar { get; private set; } = null!;
 
     public PagerModel Pager { get; private set; } = null!;
+
+    /// <summary>What the checks of the last commit of each branch on the page add up to.</summary>
+    public IReadOnlyDictionary<string, CommitState> States { get; private set; } = new Dictionary<string, CommitState>();
+
+    /// <summary>The branch rules of the repository.</summary>
+    public IReadOnlyList<BranchRuleView> Rules { get; private set; } = [];
 
     public async Task<IActionResult> OnGetAsync()
     {
@@ -39,6 +49,8 @@ public sealed class BranchesModel : RepoPageModel
         };
         var matching = rows.ToList();
         Items = ListQuery.Slice(matching, page, PageSize).ToList();
+        States = await CommitStatuses.StatesAsync(Git.Db, Repo.Id, Items.Select(b => b.Branch.CommitId), HttpContext.RequestAborted);
+        Rules = await BranchRules.AllAsync(Git.Db, Repo.Id, HttpContext.RequestAborted);
         Toolbar = new ToolbarModel
         {
             Id = "branches",

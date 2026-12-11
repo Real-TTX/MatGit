@@ -363,12 +363,12 @@ public sealed partial class SshServer(string sshDir, SshOptions options, IServer
         _published = true;
     }
 
-    /// <summary>The hook of a push over SSH (<see cref="PostReceive"/>), written at every start: only the app's user reads and runs it.</summary>
+    /// <summary>The hooks of a push over SSH (<see cref="PostReceive"/> and the branch rules' <see cref="GitHooks.PreReceive"/>), written at every start: only the app's user reads and runs them.</summary>
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     private void WriteHooks()
     {
         var folder = Path.Combine(sshDir, HooksFolder);
-        System.IO.Directory.CreateDirectory(folder, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        GitHooks.Write(folder);
         var path = Path.Combine(folder, "post-receive");
         var temp = path + ".new";
         File.WriteAllText(temp, PostReceive);

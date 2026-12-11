@@ -15,10 +15,13 @@ A **Git server of your own** with a web interface – an alternative to Gitea, b
 - **People**: organizations whose members read, write or administer all their repositories, collaborators per repository, **access tokens** for git over HTTPS
   and the API (read only, or read and write; with an end date), **SSH keys** for git over SSH (Ed25519, ECDSA, RSA, security keys; read only, or read and write),
   sign-in through **MatIdentity**, mails about issues and pull requests through **MatSMTP**.
-- **Webhooks** per repository for CI systems and other services: pushes, issues, pull requests and comments as JSON in the shapes of Gitea (close to GitHub),
-  signed with HMAC-SHA256, delivered in the background, every delivery kept 30 days with its request and answer, a test and *Send again*.
+- **Webhooks** per repository for CI systems and other services: pushes, issues, pull requests, comments and checks as JSON in the shapes of Gitea (close to
+  GitHub), signed with HMAC-SHA256, delivered in the background, every delivery kept 30 days with its request and answer, a test and *Send again*.
+- **Checks and branch rules**: CI systems report the state of a commit (the commit status API of Gitea and GitHub); MatGit shows it at the commits, the branches
+  and the pull requests. A **branch rule** forbids force pushes and deleting a branch, lets it change only through pull requests and holds a merge until the
+  checks it requires pass, for git over HTTP and SSH, the browser and merges alike.
 - A **REST API** under `/api/v1`, modelled on the Gitea API, so tools such as `tea` work: the person, repositories, branches, labels, issues with comments,
-  pull requests; authenticated with the same access tokens.
+  pull requests, the statuses of commits; authenticated with the same access tokens.
 
 Part of the Mat family: the look is [MatDesign](https://github.com/Real-TTX/MatDesign)'s MatUi (0.13.2), the platform contract is MatPlatform 2.4 (contract 2).
 English and German, a PWA (installable, the pages seen last stay readable offline).
@@ -89,6 +92,7 @@ Administration → System → Repositories: the clone addresses show it (`git@ho
 | `/{owner}/{repo}/raw/{ref}/{path}`, `/archive/{ref}.zip` | a file as it is, an archive |
 | `/{owner}/{repo}/commits/{ref}`, `/commit/{id}`, `/branches`, `/tags` | history, a commit, branches, tags |
 | `/{owner}/{repo}/issues`, `/pulls`, `/labels`, `/compare` | issues, pull requests, labels, a new pull request |
+| `/{owner}/{repo}/settings/branches` | the branch rules of a repository |
 | `/{owner}/{repo}/settings/hooks` | the webhooks of a repository, their recent deliveries |
 | `/api/v1` | the REST API (the shapes of Gitea; see below) |
 | `/api` | the Mat platform contract (description, health, state, settings, actions, connections) |
@@ -108,6 +112,7 @@ A repository's administrators add webhooks under **Settings → Webhooks**: an h
 | `issues` | an issue opened, edited, closed, reopened, assigned, unassigned, its labels changed |
 | `pull_request` | a pull request opened, edited, closed, reopened, merged (`closed` with `"merged": true`), new commits on its head (`synchronized`) |
 | `issue_comment` | a comment of an issue or a pull request created, edited or deleted (`is_pull` tells which) |
+| `status` | a CI system reported the state of a check of a commit |
 
 MatGit posts JSON in the shapes of Gitea (which follow GitHub), so receivers written for either understand it. The event is in `X-MatGit-Event` (also
 `X-GitHub-Event` and `X-Gitea-Event`), the id of the delivery in `X-MatGit-Delivery`. With a secret every delivery is signed: `X-MatGit-Signature-256` is
@@ -121,7 +126,25 @@ const valid = crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(request.
 Deliveries go out in the background (a receiver has 10 seconds to answer; redirects are not followed) and are kept 30 days, each with its request and the
 answer. **Test** sends the last commit of the default branch as a push (a `ping` for an empty repository); **Send again** repeats a delivery. A webhook never
 posts to an address of the local network (loopback, private ranges, link-local) unless Administration → System allows it, so nobody makes MatGit call the
-services next to it; this is checked when the webhook is saved and again at every connection.
+services next to it; this is checked when the webhook is saved and again at every connection. To reach one CI next to MatGit without opening the whole local
+network, list its host there (*Webhooks to these hosts of the local network*: `jenkins`, `ci.home.lan`, `10.0.0.5`).
+
+## Checks and branch rules
+
+A CI system reports what it found for a commit with an access token that may write, through the commit status API of Gitea and GitHub:
+
+```bash
+curl -X POST -H "Authorization: token mgt_…" -H "Content-Type: application/json"   -d '{"state":"success","context":"ci/build","target_url":"https://ci.example.com/runs/42","description":"All tests passed"}'   https://git.example.com/api/v1/repos/<owner>/<repo>/statuses/<commit>
+```
+
+A state is `pending`, `success`, `failure`, `error` or `warning`; every report is kept, the newest one of each `context` counts, and the worst of those is
+the state of the commit. It shows as an icon in the history and on the branches, with the list of checks on the commit and on the pull request.
+
+A repository's administrators add **branch rules** under **Settings → Branches**: for a branch or a pattern (`release/*`, `*` is any text) no force push, no
+deletion, changes only through pull requests, and the checks that must be a `success` at the head of a pull request before it is merged. Several rules for one
+branch add up; they hold for everybody, administrators too (they change the rule instead). git over HTTP and SSH enforce them in a `pre-receive` hook of MatGit,
+so a push that breaks one is refused as a whole (`remote: MatGit: main takes changes only through a pull request.`); the browser and the merge button ask the
+same rules.
 
 ## REST API
 
@@ -144,7 +167,9 @@ may not see is 404.
 | `GET /user/repos`, `GET /users/{name}/repos`, `GET /orgs/{org}/repos`, `GET /repos/search` | repositories (`q`, `uid`, `mode`, `private`, `archived`, `sort`, `order`) |
 | `POST /user/repos`, `POST /orgs/{org}/repos` | a new repository (`name`, `description`, `private`, `auto_init`, `gitignores`, `default_branch`) |
 | `GET`, `DELETE /repos/{owner}/{repo}` | a repository; delete it (its administrators) |
-| `GET /repos/{owner}/{repo}/branches`, `…/branches/{branch}`, `…/labels` | branches with their last commit, labels |
+| `GET /repos/{owner}/{repo}/branches`, `…/branches/{branch}`, `…/labels` | branches with their last commit and what their rules require (`protected`, `status_check_contexts`), labels |
+| `POST`, `GET /repos/{owner}/{repo}/statuses/{sha}` | report the state of a check of a commit (people who may write); its reports, newest first (`state`) |
+| `GET /repos/{owner}/{repo}/commits/{ref}/statuses`, `…/commits/{ref}/status` | the reports of a commit, branch or tag; the newest of each check together with their worst state |
 | `GET`, `POST /repos/{owner}/{repo}/issues` | issues and pull requests (`state`, `type=issues\|pulls`, `q`, `labels`); open an issue |
 | `GET`, `PATCH /repos/{owner}/{repo}/issues/{index}` | one; change its title, text or `state` (`open`, `closed`) |
 | `GET`, `POST /repos/{owner}/{repo}/issues/{index}/comments` | its comments; add one |
@@ -164,8 +189,8 @@ No variable is required. All of these are optional and set by Mattiverse when it
 | `MATSMTP_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`, `_FROM`, `_TLS` | mail through MatSMTP |
 
 Administration → System: open sign-up, *visible only after sign-in*, whether people create organizations, the public address, the default branch of new
-repositories, imports and webhooks in the local network (off by default, so nobody makes MatGit read or call the services next to it), the SSH port of the clone
-addresses, the housekeeping (`git gc --auto`, sizes, deliveries of webhooks older than 30 days).
+repositories, imports and webhooks in the local network (off by default, so nobody makes MatGit read or call the services next to it), the hosts of the local
+network webhooks may reach anyway (a CI next to MatGit), the SSH port of the clone addresses, the housekeeping (`git gc --auto`, sizes, deliveries of webhooks older than 30 days).
 
 ## Development
 

@@ -81,7 +81,8 @@ public static class GitEndpoints
         }
 
         var before = await GitReader.RefSnapshotAsync(dir, http.RequestAborted);
-        await GitProtocol.ServeAsync(http, dir, service, http.RequestAborted);
+        var rules = await BranchRules.HookRulesAsync(c.Db, found.Id, http.RequestAborted);
+        await GitProtocol.ServeAsync(http, dir, service, http.RequestAborted, c.Store.Hooks, rules);
 
         // what the push changed is read from the refs, after git is done: the answer has gone out already, so this never makes the client wait
         var changes = PushEvents.Between(before, await GitReader.RefSnapshotAsync(dir, CancellationToken.None));

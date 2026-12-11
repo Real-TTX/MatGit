@@ -112,6 +112,50 @@ public sealed class GitHttpTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, anonymousPage.StatusCode);
     }
 
+    [DbFact]
+    public async Task Branch_rules_refuse_a_push_over_http()
+    {
+        using var scope = _factory!.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var c = new GitContext(db, scope.ServiceProvider.GetRequiredService<RepositoryStore>());
+        var (ada, _) = await Accounts.RegisterAsync(db, scope.ServiceProvider.GetRequiredService<PasswordService>(), "ada@example.com", "ada", "Ada", "Analytical-Engine-1");
+        var actor = Actor.Of(ada!, "ada");
+        var (repo, _) = await Repositories.CreateAsync(c, actor, new RepoInput(ada!.OwnerId, "engine", string.Empty, false, false, string.Empty, "main"));
+        var (write, _) = await AccessTokens.CreateAsync(db, actor, "laptop", TokenScope.Write, null, CancellationToken.None);
+        var url = $"http://ada:{write!.Secret}@127.0.0.1:{new Uri(_base).Port}/ada/engine.git";
+
+        var local = Path.Combine(_work, "rules");
+        Assert.Equal(0, (await GitAsync(_work, "init", "-b", "main", local)).Code);
+        await CommitAsync(local, "a.txt", "1", "First");
+        Assert.Equal(0, (await GitAsync(local, "push", url, "main", "main:release/1")).Code);
+
+        // administrators are bound too: the owner is refused like anybody
+        Assert.Empty((await BranchRules.SaveAsync(c, actor, (await Repositories.GetAsync(c, actor, repo!.Id))!, null, new BranchRuleInput("main", true, true, false, null))).Errors);
+        Assert.Empty((await BranchRules.SaveAsync(c, actor, (await Repositories.GetAsync(c, actor, repo.Id))!, null, new BranchRuleInput("release/*", false, true, true, null))).Errors);
+
+        await CommitAsync(local, "a.txt", "2", "Second");
+        Assert.Equal(0, (await GitAsync(local, "push", url, "main")).Code);
+        Assert.Equal(0, (await GitAsync(local, "-c", "user.name=Ada", "-c", "user.email=ada@example.com", "commit", "--amend", "-m", "Second, rewritten")).Code);
+        var forced = await GitAsync(local, "push", "--force", url, "main");
+        Assert.NotEqual(0, forced.Code);
+        Assert.Contains("main is protected: a force push is not allowed", forced.Error);
+        var direct = await GitAsync(local, "push", url, "main:release/1");
+        Assert.Contains("release/1 takes changes only through a pull request", direct.Error);
+        var deleted = await GitAsync(local, "push", url, ":release/1");
+        Assert.Contains("release/1 is protected: it may not be deleted", deleted.Error);
+
+        // a branch no rule names takes anything
+        Assert.Equal(0, (await GitAsync(local, "push", "--force", url, "main:topic")).Code);
+        Assert.Equal(0, (await GitAsync(local, "push", url, ":topic")).Code);
+    }
+
+    private static async Task CommitAsync(string dir, string file, string text, string message)
+    {
+        await File.WriteAllTextAsync(Path.Combine(dir, file), text);
+        Assert.Equal(0, (await GitAsync(dir, "add", ".")).Code);
+        Assert.Equal(0, (await GitAsync(dir, "-c", "user.name=Ada", "-c", "user.email=ada@example.com", "commit", "-m", message)).Code);
+    }
+
     private static int FreePort()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);

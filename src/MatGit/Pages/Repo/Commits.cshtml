@@ -28,7 +28,7 @@
     }
     else
     {
-        <partial name="Repo/_CommitList" model="@(new CommitListModel(r, Model.Commits, Model.Zone))" />
+        <partial name="Repo/_CommitList" model="@(new CommitListModel(r, Model.Commits, Model.Zone, Model.States))" />
     }
 
     <partial name="_Pager" model="Model.Pager" />

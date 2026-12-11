@@ -47,6 +47,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, Current
 
     public DbSet<SystemSetting> SystemSettings => Set<SystemSetting>();
 
+    public DbSet<CommitStatus> CommitStatuses => Set<CommitStatus>();
+
+    public DbSet<BranchRule> BranchRules => Set<BranchRule>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<User>(e =>
@@ -255,6 +259,28 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, Current
             e.Property(x => x.PublicUrl).HasMaxLength(300);
             e.Property(x => x.SeenUrl).HasMaxLength(300);
             e.Property(x => x.DefaultBranch).HasMaxLength(100);
+            e.Property(x => x.WebhookHosts).HasMaxLength(2000);
+        });
+
+        b.Entity<CommitStatus>(e =>
+        {
+            e.ToTable("CommitStatus");
+            e.HasIndex(x => new { x.RepositoryId, x.CommitId, x.Context, x.Id });
+            e.HasOne(x => x.Repository).WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Creator).WithMany().HasForeignKey(x => x.CreatorId).OnDelete(DeleteBehavior.SetNull);
+            e.Property(x => x.CommitId).HasMaxLength(64);
+            e.Property(x => x.Context).HasMaxLength(255);
+            e.Property(x => x.TargetUrl).HasMaxLength(500);
+            e.Property(x => x.Description).HasMaxLength(500);
+        });
+
+        b.Entity<BranchRule>(e =>
+        {
+            e.ToTable("BranchRule");
+            e.HasIndex(x => new { x.RepositoryId, x.Pattern }).IsUnique();
+            e.HasOne(x => x.Repository).WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Pattern).HasMaxLength(200);
+            e.Property(x => x.RequiredChecks).HasMaxLength(2000);
         });
     }
 

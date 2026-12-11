@@ -16,14 +16,14 @@ public sealed record InstanceSnapshot(int Users, int Admins, int Organizations, 
 /// <see cref="SshPortFixed"/>), else the stored one; null = the port sshd listens on.
 /// </summary>
 public sealed record SystemSettings(bool RegistrationOpen, string? PublicUrl, bool PublicUrlFixed, bool RequireSignIn, bool UsersCreateOrganizations, string DefaultBranch,
-    bool ImportFromLocalNetwork, DateTime? LastMaintenance, int? SshPort = null, bool SshPortFixed = false);
+    bool ImportFromLocalNetwork, DateTime? LastMaintenance, int? SshPort = null, bool SshPortFixed = false, string? WebhookHosts = null);
 
 /// <summary>What the housekeeping did.</summary>
 public sealed record CleanUpResult(int Sessions, int Repositories, int Deliveries = 0);
 
 /// <summary>A change of the settings of the system: <c>null</c> leaves a value as it is; <see cref="SshPort"/> 0 clears it (the port sshd listens on again).</summary>
 public sealed record SettingsChange(bool? RegistrationOpen = null, string? PublicUrl = null, bool? RequireSignIn = null, bool? UsersCreateOrganizations = null,
-    string? DefaultBranch = null, bool? ImportFromLocalNetwork = null, int? SshPort = null);
+    string? DefaultBranch = null, bool? ImportFromLocalNetwork = null, int? SshPort = null, string? WebhookHosts = null);
 
 /// <summary>
 /// The installation as a whole: its numbers, the settings of the system, the state of the database and of the volume, and the housekeeping (ended sessions,
@@ -148,7 +148,7 @@ public static class Instance
     {
         var s = await SettingsStore.LoadAsync(db, ct);
         return new SystemSettings(s.RegistrationOpen, PublicUrlOf(s, platform), platform.AppPublicUrl is not null, s.RequireSignIn, s.UsersCreateOrganizations, s.DefaultBranch,
-            s.ImportFromLocalNetwork, s.LastMaintenanceDate, fixedSshPort ?? s.SshPort, fixedSshPort is not null);
+            s.ImportFromLocalNetwork, s.LastMaintenanceDate, fixedSshPort ?? s.SshPort, fixedSshPort is not null, s.WebhookHosts);
     }
 
     /// <summary>
@@ -186,6 +186,12 @@ public static class Instance
             return ("SshPort", Text.T("System.SshPort.Invalid"));
         }
 
+        var hosts = change.WebhookHosts is null ? null : Hooks.Webhooks.ParseHosts(change.WebhookHosts);
+        if (hosts is not null && (hosts.Count > Hooks.Webhooks.MaxHosts || hosts.Any(h => !Hooks.Webhooks.IsHost(h))))
+        {
+            return ("WebhookHosts", Text.T("System.WebhookHosts.Invalid", Hooks.Webhooks.MaxHosts));
+        }
+
         var s = await SettingsStore.LoadAsync(db, ct);
         if (sshPort is { } port)
         {
@@ -202,6 +208,11 @@ public static class Instance
         s.UsersCreateOrganizations = change.UsersCreateOrganizations ?? s.UsersCreateOrganizations;
         s.DefaultBranch = change.DefaultBranch?.Trim() ?? s.DefaultBranch;
         s.ImportFromLocalNetwork = change.ImportFromLocalNetwork ?? s.ImportFromLocalNetwork;
+        if (hosts is not null)
+        {
+            s.WebhookHosts = hosts.Count == 0 ? null : string.Join('\n', hosts);
+        }
+
         await db.SaveChangesAsync(ct);
         await ActivityLog.AddAsync(db, actor, "settings.system", null, null, null, "/Admin/System", ct);
         return null;

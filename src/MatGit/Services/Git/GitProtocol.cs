@@ -94,8 +94,11 @@ public static partial class GitProtocol
         }
     }
 
-    /// <summary>One request of a service: the body (maybe gzip) into git, what git writes back as the answer.</summary>
-    public static async Task<int> ServeAsync(HttpContext http, string dir, string service, CancellationToken ct)
+    /// <summary>
+    /// One request of a service: the body (maybe gzip) into git, what git writes back as the answer. A push with branch rules (<paramref name="rules"/>,
+    /// <see cref="BranchRules.HookRules"/>) runs with the hooks of <paramref name="hooks"/>, whose <c>pre-receive</c> enforces them.
+    /// </summary>
+    public static async Task<int> ServeAsync(HttpContext http, string dir, string service, CancellationToken ct, string? hooks = null, string? rules = null)
     {
         var request = http.Request;
         if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } size)
@@ -114,9 +117,17 @@ public static partial class GitProtocol
             body = new GZipStream(request.Body, CompressionMode.Decompress);
         }
 
+        var env = Env(ProtocolOf(request)) ?? [];
+        List<string> args = [service[4..], "--stateless-rpc", dir];
+        if (rules is not null && hooks is not null && service == ReceivePack)
+        {
+            args.InsertRange(0, GitHooks.HooksPath(hooks));
+            env[GitHooks.RulesVariable] = rules;
+        }
+
         await using (body)
         {
-            var (code, _) = await GitCli.StreamAsync(dir, [service[4..], "--stateless-rpc", dir], body, response.Body, ct, Env(ProtocolOf(request)), TimeSpan.FromHours(6));
+            var (code, _) = await GitCli.StreamAsync(dir, args, body, response.Body, ct, env, TimeSpan.FromHours(6));
             return code;
         }
     }

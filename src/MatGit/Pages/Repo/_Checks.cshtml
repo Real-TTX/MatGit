@@ -1,0 +1,32 @@
+@model (IReadOnlyList<StatusView> Checks, IReadOnlyList<string> Required)
+@* the checks of a commit (the newest report of each, CommitStatuses): state, name, what it says, a link to the run; a required one is marked, and a required one nobody reported yet is listed as waiting *@
+<ul class="mg-checks">
+    @foreach (var s in Model.Checks)
+    {
+        <li>
+            <partial name="Repo/_StatusIcon" model="@((CommitState?)s.State)" />
+            <span class="mg-checks__name mat-mono">@s.Context</span>
+            @if (Model.Required.Contains(s.Context))
+            {
+                <span class="mat-pill mat-pill--plain">@L["Statuses.Required"]</span>
+            }
+            @if (!string.IsNullOrEmpty(s.Description))
+            {
+                <span class="mg-checks__text">@s.Description</span>
+            }
+            @if (s.TargetUrl is { } target)
+            {
+                <a class="mat-btn mat-btn--ghost mat-btn--sm mg-checks__link" href="@target" rel="noopener noreferrer nofollow" target="_blank">@Ui.Icon("external")<span>@L["Statuses.Details"]</span></a>
+            }
+        </li>
+    }
+    @foreach (var name in Model.Required.Where(r => Model.Checks.All(s => s.Context != r)))
+    {
+        <li>
+            <partial name="Repo/_StatusIcon" model="@((CommitState?)CommitState.Pending)" />
+            <span class="mg-checks__name mat-mono">@name</span>
+            <span class="mat-pill mat-pill--plain">@L["Statuses.Required"]</span>
+            <span class="mg-checks__text">@L["Statuses.NotReported"]</span>
+        </li>
+    }
+</ul>

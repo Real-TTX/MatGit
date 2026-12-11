@@ -20,7 +20,8 @@ public sealed record SshServeQuery(long Key, string? Command);
 public sealed record SshDoneQuery(string? Ticket, string? Updates = null);
 
 /// <summary>What the helper runs: git's <paramref name="Service"/> in <paramref name="Dir"/>, or nothing and <paramref name="Message"/> for the client.</summary>
-public sealed record SshServeAnswer(bool Ok, string? Message, string? Service = null, string? Dir = null, string? Git = null, string? Config = null, string? Ticket = null);
+public sealed record SshServeAnswer(bool Ok, string? Message, string? Service = null, string? Dir = null, string? Git = null, string? Config = null, string? Ticket = null,
+    string? Rules = null);
 
 /// <summary>
 /// What the SSH helper asks the app (<see cref="SshHelper"/>; never a browser): which key signs in (<c>/internal/ssh/keys</c>), may it run git there
@@ -93,14 +94,18 @@ public static class SshEndpoints
 
         var dir = c.PathOf(found.Id);
         string? ticket = null;
+        string? rules = null;
         if (command.IsPush)
         {
             // what the push changed comes from git's post-receive (/done); the refs of now are the fallback when the hook did not run
             ticket = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
             cache.Set(TicketKey(ticket), new PushTicket(found.Id, found.FullName, actor, await GitReader.RefSnapshotAsync(dir, ct)), TimeSpan.FromHours(12));
+
+            // the branch rules go to git's pre-receive, as over HTTP
+            rules = await BranchRules.HookRulesAsync(db, found.Id, ct);
         }
 
-        return Results.Json(new SshServeAnswer(true, null, command.Service, dir, GitCli.Executable, GitCli.GlobalConfig, ticket));
+        return Results.Json(new SshServeAnswer(true, null, command.Service, dir, GitCli.Executable, GitCli.GlobalConfig, ticket, rules));
     }
 
     private static async Task<IResult> DoneAsync(HttpContext http, SshServer ssh, AppDbContext db, IMemoryCache cache, CurrentUser me, ILoggerFactory logs)

@@ -1,0 +1,56 @@
+@page "/{owner}/{repo}/settings/branches/edit"
+@model MatGit.Pages.Repo.RuleEditModel
+@{
+    var r = Model.Repo;
+    var existing = Model.Existing;
+    var title = existing is null ? L["Rules.New"].Value : existing.Pattern;
+    ViewData["Title"] = $"{title} · {r.FullName}";
+    ViewData["OwnHead"] = true;
+    ViewData["NavKey"] = "repo-" + r.Id;
+    ViewData["Crumbs"] = new List<(string, string?)> { (r.OwnerName, "/" + r.OwnerName), (r.Name, r.Url), (L["Repos.Tab.Settings"].Value, r.Url + "/settings"), (L["Rules.Title"].Value, r.Url + "/settings/branches"), (existing is null ? L["Common.New"].Value : title, null) };
+}
+
+<partial name="Repo/_RepoHead" model="Model" />
+<partial name="Repo/_SettingsTabs" model="@((r, "branches"))" />
+
+<div class="mat-cols">
+    <div class="mat-col-12 mat-col-lg-7">
+        <form class="mat-form" method="post" novalidate>
+            <partial name="_FormSummary" model="ViewData.ModelState" />
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("shield")@title</h2></div>
+                <div class="mat-card__body mat-form">
+                    <mg-field name="Pattern" label="@L["Rules.Pattern"]" required value="@Model.Pattern" mono maxlength="200" placeholder="@r.DefaultBranch" autocomplete="off" autofocus="@Model.IsNew" hint="@L["Rules.Pattern.Hint"]" msg-required="@L["Rules.Pattern.Required"]" />
+                </div>
+            </div>
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("lock")@L["Rules.Pushes"]</h2></div>
+                <div class="mat-card__body mat-form">
+                    <mg-field name="BlockForcePush" kind="switch" label="@L["Rules.BlockForcePush"]" value="@Model.BlockForcePush.ToString()" hint="@L["Rules.BlockForcePush.Hint"]" />
+                    <mg-field name="BlockDeletion" kind="switch" label="@L["Rules.BlockDeletion"]" value="@Model.BlockDeletion.ToString()" hint="@L["Rules.BlockDeletion.Hint"]" />
+                    <mg-field name="RequirePullRequest" kind="switch" label="@L["Rules.RequirePullRequest"]" value="@Model.RequirePullRequest.ToString()" hint="@L["Rules.RequirePullRequest.Hint"]" />
+                </div>
+            </div>
+            <div class="mat-card">
+                <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("list-checks")@L["Rules.Checks"]</h2></div>
+                <div class="mat-card__body mat-form">
+                    <mg-field name="RequiredChecks" kind="textarea" label="@L["Rules.RequiredChecks"]" value="@Model.RequiredChecks" rows="3" mono optional maxlength="2000" placeholder="ci/build" hint="@L["Rules.RequiredChecks.Hint"]" />
+                    @if (Model.RecentChecks.Count > 0)
+                    {
+                        <p class="mg-muted">@L["Rules.RecentChecks"]
+                            @foreach (var name in Model.RecentChecks)
+                            {
+                                <span class="mat-pill mat-pill--plain mat-mono">@name</span>
+                            }
+                        </p>
+                    }
+                </div>
+            </div>
+            <mg-buttons save="@L[Model.IsNew ? "Rules.Create" : "Common.Save"]" back="@r.Url/settings/branches"
+                        delete-handler="@(Model.IsNew ? null : "Delete")" delete-label="@L["Rules.Delete"]" delete-confirm="@L["Rules.DeleteConfirm", title]" />
+        </form>
+    </div>
+    <div class="mat-col-12 mat-col-lg-5">
+        <partial name="Repo/_RulesHowTo" model="r" />
+    </div>
+</div>

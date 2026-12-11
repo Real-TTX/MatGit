@@ -49,7 +49,7 @@
         }
         else
         {
-            <partial name="Repo/_CommitList" model="@(new CommitListModel(r, Model.Commits, Model.Zone))" />
+            <partial name="Repo/_CommitList" model="@(new CommitListModel(r, Model.Commits, Model.Zone, Model.States))" />
         }
     </div>
 }
@@ -63,6 +63,19 @@ else
         <div class="mat-col-12 mat-col-lg-9">
             <partial name="Repo/_Timeline" model="@(new TimelineModel(r, i, Model.Timeline, Model.Zone))" />
 
+            @if (Model.Checks is { } checks && (checks.Statuses.Count > 0 || Model.Required.Count > 0))
+            {
+                <section class="mat-card mg-merge" aria-labelledby="checks-title">
+                    <div class="mat-card__head">
+                        <h2 class="mat-card__title" id="checks-title">@Ui.Icon("list-checks")@L["Statuses.Title"]</h2>
+                        <partial name="Repo/_StatusIcon" model="@checks.State" />
+                    </div>
+                    <div class="mat-card__body">
+                        <partial name="Repo/_Checks" model="@((checks.Statuses, Model.Required))" />
+                    </div>
+                </section>
+            }
+
             @if (m is not null)
             {
                 <section class="mat-card mg-merge" aria-labelledby="merge-title">
@@ -70,7 +83,7 @@ else
                     <div class="mat-card__body mg-stack">
                         @if (m.Problem is not null)
                         {
-                            <div class="mat-alert mat-alert--warn" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@m.Problem</div></div>
+                            <div class="mat-alert mat-alert--warning" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@m.Problem</div></div>
                         }
                         else if (m.UpToDate)
                         {
@@ -92,13 +105,29 @@ else
                                 </div>
                             </div>
                         }
+                        else if (!m.ChecksPassed)
+                        {
+                            <div class="mat-alert mat-alert--warning" role="status">
+                                @Ui.Icon("clock")
+                                <div class="mat-alert__body">
+                                    <strong>@L["Pulls.ChecksWaiting"]</strong>
+                                    <ul class="mat-alert__list">
+                                        @foreach (var name in m.Gate!.Missing)
+                                        {
+                                            <li class="mat-mono">@name</li>
+                                        }
+                                    </ul>
+                                    <p>@L["Pulls.ChecksHelp", p.BaseBranch]</p>
+                                </div>
+                            </div>
+                        }
                         else
                         {
                             <div class="mat-alert mat-alert--success" role="status">@Ui.Icon("check-circle")<div class="mat-alert__body">@L["Pulls.CanMerge"]</div></div>
                             <form class="mat-form" method="post" asp-antiforgery="true" action="@r.Url/pulls/@i.Number?handler=Merge" novalidate>
                                 <mg-field name="Style" kind="radios" label="@L["Pulls.Style"]" value="@Model.Style" options="Model.Styles" />
                                 <mg-field name="Message" id="merge-message" kind="textarea" label="@L["Pulls.MergeMessage"]" rows="3" optional hint="@L["Pulls.MergeMessage.Hint"]" />
-                                @if (p.SameRepository && p.HeadBranch != r.DefaultBranch)
+                                @if (p.SameRepository && p.HeadBranch != r.DefaultBranch && !Model.HeadKept)
                                 {
                                     <mg-field name="DeleteBranch" kind="check" label="@L["Pulls.DeleteBranch", p.HeadBranch]" value="false" />
                                 }
