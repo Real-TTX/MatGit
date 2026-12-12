@@ -17,7 +17,7 @@ namespace MatGit.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -195,6 +195,63 @@ namespace MatGit.Data.Migrations
                     b.ToTable("BranchRule", (string)null);
                 });
 
+            modelBuilder.Entity("MatGit.Data.CheckSource", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Contexts")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("CreateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("CreateUserId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("LastUsedDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<long>("RepositoryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SecretHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("SecretPrefix")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime>("UpdateDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("UpdateUserId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SecretHash")
+                        .IsUnique();
+
+                    b.HasIndex("RepositoryId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("CheckSource", (string)null);
+                });
+
             modelBuilder.Entity("MatGit.Data.Collaborator", b =>
                 {
                     b.Property<long>("Id")
@@ -268,6 +325,9 @@ namespace MatGit.Data.Migrations
                     b.Property<long>("RepositoryId")
                         .HasColumnType("bigint");
 
+                    b.Property<long?>("SourceId")
+                        .HasColumnType("bigint");
+
                     b.Property<int>("State")
                         .HasColumnType("integer");
 
@@ -284,6 +344,8 @@ namespace MatGit.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CreatorId");
+
+                    b.HasIndex("SourceId");
 
                     b.HasIndex("RepositoryId", "CommitId", "Context", "Id");
 
@@ -1237,6 +1299,17 @@ namespace MatGit.Data.Migrations
                     b.Navigation("Repository");
                 });
 
+            modelBuilder.Entity("MatGit.Data.CheckSource", b =>
+                {
+                    b.HasOne("MatGit.Data.Repository", "Repository")
+                        .WithMany()
+                        .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Repository");
+                });
+
             modelBuilder.Entity("MatGit.Data.Collaborator", b =>
                 {
                     b.HasOne("MatGit.Data.Repository", "Repository")
@@ -1269,9 +1342,16 @@ namespace MatGit.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("MatGit.Data.CheckSource", "Source")
+                        .WithMany()
+                        .HasForeignKey("SourceId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Creator");
 
                     b.Navigation("Repository");
+
+                    b.Navigation("Source");
                 });
 
             modelBuilder.Entity("MatGit.Data.Issue", b =>

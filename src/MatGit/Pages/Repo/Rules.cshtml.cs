@@ -18,6 +18,9 @@ public sealed class RulesModel : RepoPageModel
 
     public bool CanAdd { get; private set; }
 
+    /// <summary>The check sources and the checks they own: a required check no source owns can be reported by everybody who may write.</summary>
+    public List<CheckClaim> Claims { get; private set; } = [];
+
     protected override async Task<IActionResult?> LoadAsync()
     {
         var all = await BranchRules.ListAsync(Git, Repo, HttpContext.RequestAborted);
@@ -29,6 +32,7 @@ public sealed class RulesModel : RepoPageModel
         var search = ListQuery.Text(Request, "q");
         Items = search is null ? all : all.Where(x => x.Pattern.Contains(search, StringComparison.OrdinalIgnoreCase)).ToList();
         CanAdd = all.Count < BranchRules.MaxPerRepository;
+        Claims = await CheckSources.ClaimsAsync(Git.Db, Repo.Id, HttpContext.RequestAborted);
         Toolbar = new ToolbarModel
         {
             Id = "rules",

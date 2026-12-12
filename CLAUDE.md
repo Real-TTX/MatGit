@@ -33,7 +33,7 @@ with "du"). Accent: bronze `#7c5a00` (white text 6.3:1; links are the toolkit's,
   string, e.g. `Host=localhost;Port=7086;Username=matgit;Password=matgit;Database=postgres` while the local stack runs); each creates, migrates and drops a database.
   `RepositoryTests` (who sees what, organizations, a change on a new branch → pull request → merge, issues, forks), `AccountTests`, `PlatformTests`,
   `ChecksTests` (patterns and what rules add up to, states, the hosts of webhooks; the `pre-receive` hook against real git without a database, receive-pack run as
-  the server runs it; with a database: rules in the browser, a merge held until its required check is a success),
+  the server runs it; with a database: rules in the browser, a merge held until its required check is a success, a check bound to a source: refused to people, counted only from the source, free again once it is deleted),
   `GitHttpTests` (MatGit on a real Kestrel port and the real git client: clone, push with a token, a read-only token refused, a private repository for nobody else,
   branch rules refusing a force push, a direct push and a deletion),
   `SshKeyTests` (the key parser and fingerprints, the SSH commands of git, the addresses, the sshd configuration; with a database the keys of the people),
@@ -43,7 +43,7 @@ with "du"). Accent: bronze `#7c5a00` (white text 6.3:1; links are the toolkit's,
   `WebhookTests` (the signature and headers without a database; the payloads of a push, an issue, a comment, a pull request and its merge; the queue posting to a
   real receiver on 127.0.0.1, signed, a 500 kept, the local network refused when System forbids it; 30 days) and `ApiTests` (the whole app through
   `WebApplicationFactory`: tokens, Bearer, Basic, a read-only token, repositories, branches, issues, comments, PATCH of the state, pull requests, statuses (who
-  reports, the combined state, a protected branch), 404 for others).
+  reports, the combined state, a protected branch; a check source's token: its checks only, its repository only, nothing else), 404 for others).
   `TextCatalogTests` check every text key in English and German; `MarkupTests` that every form that posts carries the anti-forgery token and every icon is in a sprite.
 - **Run / test the app: always rebuild the container** (`./scripts/redeploy.ps1`, `-Clean` for empty volumes). CSS, JS and cshtml are baked into the image.
 - **Real tests with git** against the local stack: `git clone http://<user>:<token>@localhost:7084/<user>/<repo>.git`, push a branch, open a pull request, merge.
@@ -75,7 +75,7 @@ src/MatGit
                              before the web host is built
   Infrastructure.cs          HealthCheck (--healthcheck), Database.MigrateWithRetry, SecurityHeaders (CSP), MaintenanceService (every 6 hours: Instance.CleanUpAsync)
   Data/                      Entities.cs (User, UserSession, Owner, OrganizationMember, Repository, Collaborator, Star, Issue, PullRequest, IssueComment, Label,
-                             IssueLabel, AccessToken, SshKey, Webhook, WebhookDelivery, Activity, SystemSetting, CommitStatus, BranchRule), AppDbContext.cs, Migrations/
+                             IssueLabel, AccessToken, SshKey, Webhook, WebhookDelivery, Activity, SystemSetting, CommitStatus, BranchRule, CheckSource), AppDbContext.cs, Migrations/
   Services/Git/              the machinery: GitCli (runs git: list arguments, an empty global config, no prompt, safe.directory), GitReader (refs, trees, blobs, log,
                              last commits of a folder in one walk, diffs, merge-base), GitWriter (init, commits through a temporary index, commit-tree, update-ref with
                              the old value, merge-tree, clone, import over http(s) only, fetch), DiffParser, GitNames (owner, repository, ref names, paths),
@@ -94,7 +94,7 @@ src/MatGit
                              sshd does not run) and an Actor: Permissions (THE check),
                              Owners, Accounts, ExternalSignIn, AccountData (GDPR), Profiles, UserAdmin, SshKeys (parser, fingerprints, the keys of a person,
                              who signs in), Organizations (+ People), Repositories, Collaborators,
-                             CodeBrowser, FileEditor, Issues, Labels, PullRequests, CommitStatuses (the checks CI systems report), BranchRules (patterns, what
+                             CodeBrowser, FileEditor, Issues, Labels, PullRequests, CommitStatuses (the checks CI systems report), CheckSources (the runners that own checks, tokens mgc_…), BranchRules (patterns, what
                              a push and a merge may), PushEvents (after every change of refs), Notifications (mails), IssueCounters,
                              Dashboard, Instance (settings, numbers, housekeeping); MarkdownRenderer, Highlighter, ActivityText; MenuService (the shell), Ui, Dates (+ Ago),
                              ListModels (toolbar, pager), ViewModels (the models of the partials)
@@ -104,9 +104,9 @@ src/MatGit
   Pages/                     AppPageModel (+ RepoPageModel: the repository of the address, 404 without read access), Index, Overview, About, Error,
                              Explore (repositories, people, organizations), Profile (/{owner}), MyRepos (/Repositories, New), MyIssues (/Issues), Orgs (/Organizations,
                              Edit, Members), Repo (Code, Commits, Commit, Branches, Tags, Find, FileEdit, Issues (+ pulls), IssueNew, Issue, IssueEdit, CommentEdit,
-                             Pull, Compare, Labels, LabelEdit, Settings, Collaborators, Rules, RuleEdit (branch rules), Webhooks, WebhookEdit, WebhookDelivery, Fork;
+                             Pull, Compare, Labels, LabelEdit, Settings, Collaborators, Rules, RuleEdit (branch rules), Sources, SourceEdit (check sources), Webhooks, WebhookEdit, WebhookDelivery, Fork;
                              partials _RepoHead, _RefDialog, _CommitList, _Diff, _IssueTable, _Timeline, _CommentForm, _IssueSide, _IssueTitle, _About, _SettingsTabs,
-                             _DeliveryState, _StatusIcon, _Checks, _RulesHowTo),
+                             _DeliveryState, _StatusIcon, _Checks, _RulesHowTo, _SourcesHowTo),
                              Account (Login, Register, profile, Password, Tokens, Keys (SSH), Data, Logout),
                              Admin (Users, Organizations, Repositories, Connections, Activity, System), Shared (_Layout, _Menu, _Toolbar, _Pager, _Empty, _Feed,
                              _RepoTable, _MemberTable, _Commands …)
@@ -125,7 +125,12 @@ After every change of refs (a push, a commit of the browser, a merge, a deleted 
 
 **Checks and branch rules**: a `CommitStatus` is one report of a check (`Context`) of a commit; every report is kept (at most 1000 per commit), the newest of a
 context counts, the worst of those (error < failure < warning < pending < success, the order of `CommitState`) is the state of the commit (`CommitStatuses`). Who
-may write reports (a read-only token never). A `BranchRule` names branches by a pattern (`GitNames.IsRefName` with `*` for any text, nothing else special, never
+may write reports (a read-only token never). A `CheckSource` (Settings → Checks) binds checks to a runner or an app: it owns names or patterns (`ci/*`, `CheckSources.Matches`), reports with a token of its own
+(`mgc_…`, SHA-256 only, shown once; the API's filter lets it do nothing but `POST …/statuses/{sha}` of its repository, `CommitStatuses.CreateAsSourceAsync`), and
+its reports carry `SourceId`. A check a source owns is refused to people (403, `Statuses.Context.Bound`), a source reports only what it owns; what counts
+(`CheckSources.Counts`: an owned check only from one of its owners) decides the combined state, the states of the lists and so the gate of a merge, so a report a
+person made before the binding, or one of a source deleted since, no longer counts. A check no source owns is reported by whoever may write (as before).
+A `BranchRule` names branches by a pattern (`GitNames.IsRefName` with `*` for any text, nothing else special, never
 `**`); rules that match a branch add up (`BranchRules.For`), and they bind everybody, administrators too. A push is checked by git itself: receive-pack runs with
 `-c core.hooksPath=<folder of the app>` (`RepositoryStore.Hooks` for HTTP, `/data/ssh/hooks` for SSH; `GitHooks.Write` at every start) and the rules of the
 repository in `MATGIT_RULES` (`BranchRules.HookRules`: a line per rule, its letters `f` no force push, `d` no deletion, `p` only through pull requests once the branch is there, and its
@@ -189,7 +194,7 @@ its answer). `/api` itself (without `v1`) belongs to MatPlatform.
 
 **UI (MatDesign rules)**: CRUD = list page (toolbar above, table, pager under it, actions left below) + separate edit page (Save, Back, other buttons, space,
 Delete; FORM-09: no danger zone). A repository has **tabs** (Code, Issues, Pull requests, Commits, Branches, Tags, Settings), its settings (General,
-Collaborators, Branches (the branch rules), Webhooks: the edit page of a webhook is Save, Back, Test, space, Delete, with its recent deliveries under it), a pull request (Conversation,
+Collaborators, Branches (the branch rules), Checks (the check sources), Webhooks: the edit page of a webhook is Save, Back, Test, space, Delete, with its recent deliveries under it), a pull request (Conversation,
 Commits, Files changed). Actions of a repository are under its content (the card About: Star, Fork), never in the
 page head. Every `td` has `data-label`. A form that posts with an `action` carries `asp-antiforgery="true"`. The version at the foot of the menu links to `/About`.
 The code view, the diff and Markdown are the special UI of the app (`mg-code`, `mg-diff`, `mg-markdown`), coloured only with tokens of the toolkit.

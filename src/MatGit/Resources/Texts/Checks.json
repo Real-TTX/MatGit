@@ -53,7 +53,7 @@
   "Rules.Refused.Delete": { "en": "{0} is protected: it cannot be deleted.", "de": "{0} ist geschützt: er kann nicht gelöscht werden." },
   "Rules.HowTo": { "en": "How branch rules work", "de": "So funktionieren Branch-Regeln" },
   "Rules.HowTo.Text": { "en": "A rule holds for everybody, administrators too, and for every way a branch changes: git over HTTP and SSH, the browser, merges. A push that breaks a rule is refused as a whole. Several rules for one branch add up.", "de": "Eine Regel gilt für alle, auch für Administratoren, und für jeden Weg, auf dem sich ein Branch ändert: Git über HTTP und SSH, der Browser, Merges. Ein Push, der eine Regel verletzt, wird ganz abgelehnt. Mehrere Regeln für einen Branch addieren sich." },
-  "Rules.HowTo.Checks": { "en": "A CI system reports a check with an access token that may write, through the API (the same call as in Gitea and GitHub):", "de": "Ein CI-System meldet einen Check mit einem Zugriffstoken, das schreiben darf, über die API (derselbe Aufruf wie bei Gitea und GitHub):" },
+  "Rules.HowTo.Checks": { "en": "A CI system reports a check through the API (the same call as in Gitea and GitHub), with the token of a check source (Settings > Checks: then only that source can set the check) or an access token that may write:", "de": "Ein CI-System meldet einen Check über die API (derselbe Aufruf wie bei Gitea und GitHub), mit dem Token einer Check-Quelle (Einstellungen > Checks: dann kann nur diese Quelle den Check setzen) oder einem Zugriffstoken, das schreiben darf:" },
 
   "Pulls.ChecksWaiting": { "en": "Required checks have not passed yet:", "de": "Erforderliche Checks sind noch nicht bestanden:" },
   "Pulls.ChecksHelp": { "en": "A rule of {0} requires them. The pull request can be merged once each of them is a success at its last commit.", "de": "Eine Regel von {0} verlangt sie. Der Pull Request kann gemergt werden, sobald jeder davon an seinem letzten Commit bestanden ist." },
@@ -66,5 +66,37 @@
   "System.WebhookHosts.Hint": { "en": "One host name or address per line (a CI next to MatGit, such as jenkins). Webhooks may post to them while the switch above is off; everything else in the local network stays closed.", "de": "Ein Hostname oder eine Adresse pro Zeile (eine CI neben MatGit, etwa jenkins). Webhooks dürfen an sie senden, während der Schalter darüber aus ist; alles andere im lokalen Netz bleibt zu." },
   "System.WebhookHosts.Invalid": { "en": "Enter host names or addresses only (no http://, no port), at most {0}.", "de": "Gib nur Hostnamen oder Adressen ein (kein http://, kein Port), höchstens {0}." },
 
-  "Feed.BranchRule": { "en": "{0} changed the branch rule {1} of {2}", "de": "{0} hat die Branch-Regel {1} von {2} geändert" }
+  "Feed.BranchRule": { "en": "{0} changed the branch rule {1} of {2}", "de": "{0} hat die Branch-Regel {1} von {2} geändert" },
+  "Feed.CheckSource": { "en": "{0} registered the check source {1} of {2}", "de": "{0} hat die Check-Quelle {1} von {2} angelegt" },
+  "Feed.CheckSourceDeleted": { "en": "{0} deleted the check source {1} of {2}", "de": "{0} hat die Check-Quelle {1} von {2} gelöscht" },
+
+  "Statuses.Context.Bound": { "en": "The check {0} is reported only by its check source ({1}).", "de": "Den Check {0} meldet nur seine Check-Quelle ({1})." },
+  "Statuses.Context.NotOwned": { "en": "This check source does not report the check {0}; its administrators add it under Settings > Checks.", "de": "Diese Check-Quelle meldet den Check {0} nicht; die Administratoren tragen ihn unter Einstellungen > Checks ein." },
+  "Statuses.Source": { "en": "Reported by the check source {0}", "de": "Gemeldet von der Check-Quelle {0}" },
+  "Api.SourceOnlyStatuses": { "en": "The token of a check source only reports checks of its repository.", "de": "Das Token einer Check-Quelle meldet nur Checks seines Repositorys." },
+
+  "Sources.Title": { "en": "Checks", "de": "Checks" },
+  "Sources.Sub": { "en": "Check sources: the CI runners and apps that report checks here", "de": "Check-Quellen: die CI-Runner und Apps, die hier Checks melden" },
+  "Sources.One": { "en": "check source", "de": "Check-Quelle" },
+  "Sources.Many": { "en": "check sources", "de": "Check-Quellen" },
+  "Sources.Search": { "en": "Search check sources", "de": "Check-Quellen durchsuchen" },
+  "Sources.New": { "en": "New check source", "de": "Neue Check-Quelle" },
+  "Sources.Create": { "en": "Register source", "de": "Quelle anlegen" },
+  "Sources.Empty": { "en": "No check sources yet", "de": "Noch keine Check-Quellen" },
+  "Sources.EmptyText": { "en": "Without a source, everybody who may write can report any check. Register your CI runner and bind the names of its checks to it.", "de": "Ohne Quelle kann jeder mit Schreibrecht jeden Check melden. Lege deinen CI-Runner an und binde die Namen seiner Checks an ihn." },
+  "Sources.Contexts": { "en": "Checks it owns", "de": "Checks, die sie besitzt" },
+  "Sources.Contexts.Hint": { "en": "One name per line, as the CI reports it; * stands for any text (ci/*). Nobody else can report these checks, and branch rules count only the reports of this source.", "de": "Ein Name pro Zeile, so wie die CI ihn meldet; * steht für beliebigen Text (ci/*). Niemand sonst kann diese Checks melden, und Branch-Regeln zählen nur die Meldungen dieser Quelle." },
+  "Sources.Contexts.Invalid": { "en": "Enter one to {0} names, each at most 255 characters long.", "de": "Gib einen bis {0} Namen ein, jeder höchstens 255 Zeichen lang." },
+  "Sources.Name.Placeholder": { "en": "CI runner", "de": "CI-Runner" },
+  "Sources.Name.Taken": { "en": "This repository already has a check source of this name.", "de": "Dieses Repository hat schon eine Check-Quelle mit diesem Namen." },
+  "Sources.TooMany": { "en": "A repository has at most {0} check sources.", "de": "Ein Repository hat höchstens {0} Check-Quellen." },
+  "Sources.Created": { "en": "The check source is registered. Copy its token now: it is not shown again.", "de": "Die Check-Quelle ist angelegt. Kopiere ihr Token jetzt: Es wird nicht noch einmal angezeigt." },
+  "Sources.Token": { "en": "Token", "de": "Token" },
+  "Sources.Done": { "en": "Done", "de": "Fertig" },
+  "Sources.Delete": { "en": "Delete source", "de": "Quelle löschen" },
+  "Sources.DeleteConfirm": { "en": "Delete the check source {0}? Its token stops at once, and its reports no longer count for branch rules.", "de": "Check-Quelle {0} löschen? Ihr Token hört sofort auf zu gelten, und ihre Meldungen zählen nicht mehr für Branch-Regeln." },
+  "Sources.HowTo": { "en": "How check sources work", "de": "So funktionieren Check-Quellen" },
+  "Sources.HowTo.Text": { "en": "A check a source owns can be set only by that source: a person with write access gets 403. A required check of a branch rule counts only when a source that owns it reported it; a check no source owns is reported by whoever may write. The runner sends its token as Authorization: token mgc_…", "de": "Einen Check, den eine Quelle besitzt, kann nur diese Quelle setzen: Eine Person mit Schreibrecht bekommt 403. Ein erforderlicher Check einer Branch-Regel zählt nur, wenn eine Quelle, die ihn besitzt, ihn gemeldet hat; einen Check, den keine Quelle besitzt, meldet jeder mit Schreibrecht. Der Runner schickt sein Token als Authorization: token mgc_…" },
+  "Rules.Unbound": { "en": "No check source owns it: everybody who may write can report it.", "de": "Keine Check-Quelle besitzt ihn: Jeder mit Schreibrecht kann ihn melden." },
+  "Rules.BoundTo": { "en": "Only {0} reports it.", "de": "Nur {0} meldet ihn." }
 }

@@ -51,6 +51,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, Current
 
     public DbSet<BranchRule> BranchRules => Set<BranchRule>();
 
+    public DbSet<CheckSource> CheckSources => Set<CheckSource>();
+
     protected override void OnModelCreating(ModelBuilder b)
     {
         b.Entity<User>(e =>
@@ -268,6 +270,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, Current
             e.HasIndex(x => new { x.RepositoryId, x.CommitId, x.Context, x.Id });
             e.HasOne(x => x.Repository).WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Creator).WithMany().HasForeignKey(x => x.CreatorId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.Source).WithMany().HasForeignKey(x => x.SourceId).OnDelete(DeleteBehavior.SetNull);
             e.Property(x => x.CommitId).HasMaxLength(64);
             e.Property(x => x.Context).HasMaxLength(255);
             e.Property(x => x.TargetUrl).HasMaxLength(500);
@@ -281,6 +284,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, Current
             e.HasOne(x => x.Repository).WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.Pattern).HasMaxLength(200);
             e.Property(x => x.RequiredChecks).HasMaxLength(2000);
+        });
+
+        b.Entity<CheckSource>(e =>
+        {
+            e.ToTable("CheckSource");
+            e.HasIndex(x => x.SecretHash).IsUnique();
+            e.HasIndex(x => new { x.RepositoryId, x.Name }).IsUnique();
+            e.HasOne(x => x.Repository).WithMany().HasForeignKey(x => x.RepositoryId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Name).HasMaxLength(120);
+            e.Property(x => x.Contexts).HasMaxLength(2000);
+            e.Property(x => x.SecretHash).HasMaxLength(64);
+            e.Property(x => x.SecretPrefix).HasMaxLength(16);
         });
     }
 

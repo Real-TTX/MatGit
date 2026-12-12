@@ -56,7 +56,8 @@
                             }
                             @foreach (var name in rule.RequiredChecks)
                             {
-                                <span class="mat-pill mat-pill--plain mat-mono">@name</span>
+                                var owners = Model.Claims.Where(s => s.Owns(name)).Select(s => s.Name).ToList();
+                                <span class="mat-pill @(owners.Count > 0 ? "mat-pill--plain" : "mat-pill--warn") mat-mono" data-tip="@(owners.Count > 0 ? L["Rules.BoundTo", string.Join(", ", owners)] : L["Rules.Unbound"])">@Ui.Icon(owners.Count > 0 ? "server" : "alert")@name</span>
                             }
                         </td>
                         <td class="mat-table__cell-actions"><div class="mat-table__actions"><a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/settings/branches/edit?id=@rule.Id" aria-label="@L["Common.EditNamed", rule.Pattern]" data-tip="@L["Common.Edit"]">@Ui.Icon("chevron-right")</a></div></td>

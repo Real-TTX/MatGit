@@ -1,0 +1,11 @@
+@model RepoView
+@* how check sources work: who may set a check a source owns, what a branch rule counts, how the runner sends its token *@
+<div class="mat-card mg-mt">
+    <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("info")@L["Sources.HowTo"]</h2></div>
+    <div class="mat-card__body mg-stack">
+        <p>@L["Sources.HowTo.Text"]</p>
+        <pre class="mg-pre mat-mono">POST /api/v1/repos/@Model.FullName/statuses/{sha}
+Authorization: token mgc_…
+{ "state": "success", "context": "ci/build", "target_url": "https://…" }</pre>
+    </div>
+</div>

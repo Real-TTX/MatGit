@@ -281,6 +281,50 @@ public sealed class ApiTests : IAsyncLifetime
         Assert.Equal("main", branch.GetProperty("effective_branch_protection_name").GetString());
     }
 
+    [DbFact]
+    public async Task A_check_source_reports_only_its_checks_and_nobody_else_sets_them()
+    {
+        var (write, _) = await TokensAsync("Ada");
+        using var ada = Client("token " + write);
+        Assert.Equal(HttpStatusCode.Created, (await ada.PostAsync("/api/v1/user/repos", Body(new { name = "ci", auto_init = true }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await ada.PostAsync("/api/v1/user/repos", Body(new { name = "other", auto_init = true, @private = true }))).StatusCode);
+        var sha = (await JsonAsync(await ada.GetAsync("/api/v1/repos/ada/ci/branches/main"))).GetProperty("commit").GetProperty("id").GetString()!;
+        string secret;
+        using (var scope = _factory!.Services.CreateScope())
+        {
+            var c = new GitContext(scope.ServiceProvider.GetRequiredService<AppDbContext>(), scope.ServiceProvider.GetRequiredService<RepositoryStore>());
+            var actor = await _database!.ActorAsync(await _database.Db.Users.FindAsync(await UserIdAsync("ada")) ?? throw new InvalidOperationException());
+            var repo = (await Repositories.FindAsync(c, actor, "ada", "ci"))!;
+            secret = (await CheckSources.CreateAsync(c, actor, repo, new CheckSourceInput("Runner", "ci/build"))).Source!.Secret;
+        }
+
+        using var runner = Client("token " + secret);
+        using var bearer = Client("Bearer " + secret);
+        using var wrong = Client("token mgc_thisisnotasource");
+
+        // the source reports its check; the report names it as the creator
+        var report = await runner.PostAsync($"/api/v1/repos/ada/ci/statuses/{sha}", Body(new { state = "success", context = "ci/build", target_url = "https://ci.example.com/9" }));
+        Assert.Equal(HttpStatusCode.Created, report.StatusCode);
+        Assert.Equal("Runner", (await JsonAsync(report)).GetProperty("creator").GetProperty("login").GetString());
+        Assert.Equal(HttpStatusCode.Created, (await bearer.PostAsync($"/api/v1/repos/ada/ci/statuses/main", Body(new { state = "pending", context = "ci/build" }))).StatusCode);
+
+        // nobody else sets it, its administrator neither; a check it does not own, another repository, anything but reporting: refused
+        Assert.Equal(HttpStatusCode.Forbidden, (await ada.PostAsync($"/api/v1/repos/ada/ci/statuses/{sha}", Body(new { state = "success", context = "ci/build" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await ada.PostAsync($"/api/v1/repos/ada/ci/statuses/{sha}", Body(new { state = "success", context = "docs" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await runner.PostAsync($"/api/v1/repos/ada/ci/statuses/{sha}", Body(new { state = "success", context = "docs" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await runner.PostAsync("/api/v1/repos/ada/other/statuses/main", Body(new { state = "success", context = "ci/build" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await runner.GetAsync("/api/v1/repos/ada/ci")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await runner.GetAsync("/api/v1/user")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await runner.PostAsync("/api/v1/user/repos", Body(new { name = "x" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await wrong.PostAsync($"/api/v1/repos/ada/ci/statuses/{sha}", Body(new { state = "success", context = "ci/build" }))).StatusCode);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, (await runner.PostAsync($"/api/v1/repos/ada/ci/statuses/{sha}", Body(new { state = "green", context = "ci/build" }))).StatusCode);
+
+        // the combined state: the newest report of the source and the writer's docs
+        var combined = await JsonAsync(await ada.GetAsync($"/api/v1/repos/ada/ci/commits/{sha}/status"));
+        Assert.Equal("pending", combined.GetProperty("state").GetString());
+        Assert.Equal(2, combined.GetProperty("total_count").GetInt32());
+    }
+
     /// <summary>A person with a token that writes and one that only reads.</summary>
     private async Task<(string Write, string Read)> TokensAsync(string name)
     {
