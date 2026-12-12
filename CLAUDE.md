@@ -56,13 +56,13 @@ with "du"). Accent: bronze `#7c5a00` (white text 6.3:1; links are the toolkit's,
   a pull request opened; `curl -X POST …/api/v1/repos/<owner>/<repo>/statuses/<sha>` with `pending`, `failure`, `success`: the merge opens only at success; a push
   to main over HTTP and over SSH is refused (`remote: MatGit: main takes changes only through a pull request.`).
 - **Test account (always):** `admin@example.com` / `Start12345`, user name `demo` (`admin` is a reserved name) – the first account of a fresh stack (it becomes the administrator).
-- **Real UI tests are end to end in a browser** (Playwright with the installed Edge, `channel: 'msedge'`): every page, a phone (390 px), dark mode. The
+- **Real UI tests are end to end in a browser** (Playwright's own headless shell via `__launchTarget()`): every page, a phone (390 px), dark mode. The
   screenshots of `docs/images` come from such a run against generic demo data (never real data).
 - **Migrations:** `dotnet ef migrations add <Name> -p src/MatGit -o Data/Migrations` (local tool in `dotnet-tools.json`; a design-time factory exists). Applied at start-up.
 - **Look:** The look is `airy` (`data-look` on `<html>` in every layout, MatDesign rule COLOR-12).
 - **Updating MatUi:** take the release of MatDesign (`origin/main`): the CSS is the parts of `src/MatUi/wwwroot/css` joined in the order of `ToolkitFiles.CssParts`
   with the header line of the bundle; `matui.js`, `matui.boot.js`, `matui-icons.svg` as they are. **MatPlatform:** `node tools/matplatform-copy.js ../MatGit/src/MatGit` in MatDesign.
-- **Logo:** `node scripts/logo.js` writes the SVGs (mark, favicon, maskable, mono, logo, logo-dark), `scripts/icons.ps1` the PNGs with Edge headless. The glyph of
+- **Logo:** `node scripts/logo.js` writes the SVGs (mark, favicon, maskable, mono, logo, logo-dark), `scripts/icons.ps1` the PNGs with Playwright's headless shell. The glyph of
   the menu is `mat-i-matgit` in `wwwroot/img/app-icons.svg` (with the icons only MatGit has: repo, branch, commit, pull, merge, fork, issue …).
 - Write files with the editor tools, not with shell heredocs that contain apostrophes or backslashes (Git Bash also rewrites arguments that start with `/`).
 
