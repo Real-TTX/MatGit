@@ -103,7 +103,7 @@ public static class AccessTokens
 
     public static string Hash(string secret) => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(secret)));
 
-    private static string Random(int length)
+    internal static string Random(int length)
     {
         var chars = new char[length];
         for (var i = 0; i < length; i++)

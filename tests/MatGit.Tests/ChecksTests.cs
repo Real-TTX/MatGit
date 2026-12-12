@@ -53,6 +53,36 @@ public sealed class ChecksTests
     }
 
     [Fact]
+    public void Check_sources_own_checks_by_name_or_pattern()
+    {
+        Assert.True(CheckSources.Matches("ci/build", "ci/build"));
+        Assert.False(CheckSources.Matches("ci/build", "CI/build"));
+        Assert.False(CheckSources.Matches("ci/build", "ci/build2"));
+        Assert.True(CheckSources.Matches("ci/*", "ci/build"));
+        Assert.True(CheckSources.Matches("ci/*", "ci/"));
+        Assert.False(CheckSources.Matches("ci/*", "cd/build"));
+        Assert.True(CheckSources.Matches("*/test", "unit/test"));
+        Assert.True(CheckSources.Matches("a*b*c", "abc"));
+        Assert.True(CheckSources.Matches("a*b*c", "a-b-b-c"));
+        Assert.False(CheckSources.Matches("a*b*c", "a-c"));
+        Assert.False(CheckSources.Matches("ab*ba", "aba"));
+        Assert.True(CheckSources.Matches("*", "anything"));
+        Assert.False(CheckSources.IsPattern(" \u0001"));
+
+        // a check nobody owns counts whoever reported it; an owned one only from its owner
+        List<CheckClaim> claims = [new(1, "Runner", ["ci/*"]), new(2, "Lint app", ["lint", "ci/lint"])];
+        Assert.True(CheckSources.Counts(claims, "docs", null));
+        Assert.True(CheckSources.Counts(claims, "docs", 2));
+        Assert.False(CheckSources.Counts(claims, "ci/build", null));
+        Assert.False(CheckSources.Counts(claims, "ci/build", 2));
+        Assert.True(CheckSources.Counts(claims, "ci/build", 1));
+        Assert.True(CheckSources.Counts(claims, "ci/lint", 1));
+        Assert.True(CheckSources.Counts(claims, "ci/lint", 2));
+        Assert.False(CheckSources.Counts(claims, "lint", 1));
+        Assert.False(CheckSources.Counts(claims, "ci/build", 99)); // a source deleted since
+    }
+
+    [Fact]
     public void States_add_up_to_the_worst()
     {
         Assert.Null(CommitStatuses.Worst([]));
@@ -217,6 +247,79 @@ public sealed class ChecksTests
         Assert.Equal(["ci/build", "ci/extra"], combined.Statuses.Select(s => s.Context));
         Assert.Equal(CommitState.Pending, (await CommitStatuses.StatesAsync(t.Db, repo.Id, [pull.HeadCommit!]))[pull.HeadCommit!]);
         Assert.True((await PullRequests.MergeabilityAsync(t.Context, repo, pull, None)).ChecksPassed);
+        Assert.Null(await PullRequests.MergeAsync(t.Context, ada, repo, number.Value, MergeStyle.Merge, string.Empty, false, None));
+    }
+
+    [DbFact]
+    public async Task A_check_bound_to_a_source_is_set_only_by_it_and_counts_only_from_it()
+    {
+        await using var t = await TestDatabase.CreateAsync();
+        var ada = await t.ActorAsync(await t.AddUserAsync("Ada"));
+        var bob = await t.ActorAsync(await t.AddUserAsync("Bob"));
+        var (created, _) = await Repositories.CreateAsync(t.Context, ada, new RepoInput(ada.OwnerId!.Value, "engine", string.Empty, false, true, string.Empty, "main"));
+        var repo = created!;
+        Assert.Null(await Collaborators.SetAsync(t.Context, ada, repo.Id, "bob", AccessLevel.Write, None));
+        var asBob = (await Repositories.GetAsync(t.Context, bob, repo.Id))!;
+        Assert.True(asBob.CanWrite);
+        Assert.Empty((await BranchRules.SaveAsync(t.Context, ada, repo, null, new BranchRuleInput("main", true, true, true, "ci/build"))).Errors);
+        Assert.Empty((await FileEditor.SaveAsync(t.Context, ada, repo, new FileEdit("main", null, "a.md", "a\n", "A", "topic"), None)).Errors);
+        repo = (await Repositories.GetAsync(t.Context, ada, repo.Id))!;
+        var (number, _) = await PullRequests.CreateAsync(t.Context, ada, repo, "main", "topic", new IssueInput("Topic", string.Empty, string.Empty, []), None);
+        var pull = (await PullRequests.GetAsync(t.Context, ada, repo, number!.Value, None))!;
+        var head = pull.HeadCommit!;
+
+        // before any source a writer sets the check to green by hand: that is what a source ends
+        Assert.Empty((await CommitStatuses.CreateAsync(t.Context, bob, asBob, head, new StatusInput("success", null, null, "ci/build"))).Errors);
+        Assert.True((await PullRequests.MergeabilityAsync(t.Context, repo, pull, None)).ChecksPassed);
+
+        // only administrators register sources; a name, one or more checks
+        Assert.Null(await CheckSources.ListAsync(t.Context, asBob));
+        Assert.Null((await CheckSources.CreateAsync(t.Context, bob, asBob, new CheckSourceInput("Runner", "ci/*"))).Source);
+        Assert.Contains((await CheckSources.CreateAsync(t.Context, ada, repo, new CheckSourceInput("Runner", " \n"))).Errors, e => e.Field == nameof(CheckSourceInput.Contexts));
+        var (runner, errors) = await CheckSources.CreateAsync(t.Context, ada, repo, new CheckSourceInput(" Runner ", "ci/*\nci/*"));
+        Assert.Empty(errors);
+        Assert.StartsWith(CheckSources.Prefix, runner!.Secret);
+        Assert.Contains((await CheckSources.CreateAsync(t.Context, ada, repo, new CheckSourceInput("Runner", "x"))).Errors, e => e.Field == nameof(CheckSourceInput.Name));
+        var listed = Assert.Single((await CheckSources.ListAsync(t.Context, repo))!);
+        Assert.Equal(["ci/*"], listed.Contexts);
+        Assert.Equal(runner.Secret[..10], listed.SecretPrefix);
+
+        // the hand-set green no longer counts, and the writer can no longer set it
+        Assert.False((await PullRequests.MergeabilityAsync(t.Context, repo, pull, None)).ChecksPassed);
+        Assert.NotNull(await PullRequests.MergeAsync(t.Context, ada, repo, number.Value, MergeStyle.Merge, string.Empty, false, None));
+        Assert.Empty((await CommitStatuses.CombinedAsync(t.Context, repo, head)).Statuses);
+        var (refused, refusedErrors) = await CommitStatuses.CreateAsync(t.Context, bob, asBob, head, new StatusInput("success", null, null, "ci/build"));
+        Assert.Null(refused);
+        Assert.Contains(refusedErrors, e => e.Field.Length == 0);
+        Assert.Null((await CommitStatuses.CreateAsync(t.Context, ada, repo, head, new StatusInput("success", null, null, "ci/build"))).Status);
+        // a check no source owns is still a writer's
+        Assert.Empty((await CommitStatuses.CreateAsync(t.Context, bob, asBob, head, new StatusInput("success", null, null, "docs"))).Errors);
+
+        // the source: its secret names it, it reports only what it owns and only in its repository
+        Assert.Null(await CheckSources.AuthenticateAsync(t.Db, "mgc_nothing"));
+        Assert.Null(await CheckSources.AuthenticateAsync(t.Db, "mgt_" + runner.Secret[4..]));
+        var caller = (await CheckSources.AuthenticateAsync(t.Db, runner.Secret))!;
+        Assert.Equal(repo.Id, caller.RepositoryId);
+        Assert.Null((await CommitStatuses.CreateAsSourceAsync(t.Context, caller, repo, head, new StatusInput("success", null, null, "docs"))).Status);
+        var (other, _) = await Repositories.CreateAsync(t.Context, ada, new RepoInput(ada.OwnerId!.Value, "other", string.Empty, false, true, string.Empty, "main"));
+        Assert.Null((await CommitStatuses.CreateAsSourceAsync(t.Context, caller, other!, "main", new StatusInput("success", null, null, "ci/build"))).Status);
+        var (failed, _) = await CommitStatuses.CreateAsSourceAsync(t.Context, caller, repo, head, new StatusInput("failure", null, null, "ci/build"));
+        Assert.Equal(runner.Id, failed!.SourceId);
+        Assert.Null(failed.CreatorId);
+        Assert.False((await PullRequests.MergeabilityAsync(t.Context, repo, pull, None)).ChecksPassed);
+        var (passed, _) = await CommitStatuses.CreateAsSourceAsync(t.Context, caller, repo, head, new StatusInput("success", null, null, "ci/build"));
+        Assert.NotNull(passed);
+        var shown = await CommitStatuses.CombinedAsync(t.Context, repo, head);
+        Assert.Equal("Runner", shown.Statuses.Single(s => s.Context == "ci/build").SourceName);
+        Assert.Equal(CommitState.Success, (await CommitStatuses.StatesAsync(t.Db, repo.Id, [head]))[head]);
+        Assert.True((await PullRequests.MergeabilityAsync(t.Context, repo, pull, None)).ChecksPassed);
+
+        // a deleted source: its token ends, its reports no longer count, and the check is a writer's again
+        Assert.Null(await CheckSources.DeleteAsync(t.Context, bob, asBob, runner.Id));
+        Assert.Equal("Runner", await CheckSources.DeleteAsync(t.Context, ada, repo, runner.Id));
+        Assert.Null(await CheckSources.AuthenticateAsync(t.Db, runner.Secret));
+        Assert.Equal(CommitState.Success, (await CommitStatuses.CombinedAsync(t.Context, repo, head)).State);
+        Assert.Null((await CommitStatuses.CombinedAsync(t.Context, repo, head)).Statuses.Single(s => s.Context == "ci/build").SourceId);
         Assert.Null(await PullRequests.MergeAsync(t.Context, ada, repo, number.Value, MergeStyle.Merge, string.Empty, false, None));
     }
 }

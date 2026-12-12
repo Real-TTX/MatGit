@@ -35,6 +35,8 @@ public static class ApiEndpoints
 
     private const string CallKey = "MatGit.Api";
 
+    private const string SourceKey = "MatGit.Api.Source";
+
     public static void MapApi(this WebApplication app)
     {
         var api = app.MapGroup(Prefix).AllowAnonymous().DisableAntiforgery().AddEndpointFilter(AuthenticateAsync);
@@ -87,6 +89,26 @@ public static class ApiEndpoints
         var write = !HttpMethods.IsGet(http.Request.Method) && !HttpMethods.IsHead(http.Request.Method);
         var header = http.Request.Headers.Authorization.ToString();
         var actor = Actor.Anonymous;
+        if (SourceToken(header) is { } sourceToken)
+        {
+            // a check source (mgc_…): it only reports checks (POST …/statuses/{sha}); which repository and which checks is the business layer's question
+            if (await CheckSources.AuthenticateAsync(db, sourceToken, http.RequestAborted) is not { } source)
+            {
+                return Error(StatusCodes.Status401Unauthorized, Text.T("Api.Unauthorized"));
+            }
+
+            if (!HttpMethods.IsPost(http.Request.Method) || !IsStatusPath(http.Request.Path))
+            {
+                return Error(StatusCodes.Status403Forbidden, Text.T("Api.SourceOnlyStatuses"));
+            }
+
+            http.Items[SourceKey] = source;
+            var sourceContext = new GitContext(db, services.GetRequiredService<RepositoryStore>(), services.GetRequiredService<MailService>(),
+                await Instance.BaseUrlAsync(db, http), services.GetRequiredService<WebhookQueue>(), null);
+            http.Items[CallKey] = new ApiCall(sourceContext, Actor.Anonymous);
+            return await next(context);
+        }
+
         if (header.Length > 0)
         {
             if (await CredentialsAsync(http, db, header) is not { } found)
@@ -155,6 +177,28 @@ public static class ApiEndpoints
     }
 
     private static ApiCall Call(HttpContext http) => (ApiCall)http.Items[CallKey]!;
+
+    /// <summary>The secret of a check source in the header (<c>token mgc_…</c> or <c>Bearer mgc_…</c>); null for anything else.</summary>
+    private static string? SourceToken(string header)
+    {
+        var space = header.IndexOf(' ');
+        if (space < 0)
+        {
+            return null;
+        }
+
+        var scheme = header[..space];
+        var value = header[(space + 1)..].Trim();
+        return (scheme.Equals("token", StringComparison.OrdinalIgnoreCase) || scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase))
+            && value.StartsWith(CheckSources.Prefix, StringComparison.Ordinal) ? value : null;
+    }
+
+    /// <summary>Is this the path where checks are reported: <c>/api/v1/repos/{owner}/{repo}/statuses/{sha}</c>?</summary>
+    private static bool IsStatusPath(PathString path)
+    {
+        var parts = (path.Value ?? string.Empty).Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 7 && parts[0] == "api" && parts[1] == "v1" && parts[2] == "repos" && parts[5] == "statuses";
+    }
 
     // ---- the person ----
 
@@ -371,6 +415,11 @@ public static class ApiEndpoints
     private static async Task<IResult> CreateStatusAsync(HttpContext http, string owner, string repo, string sha)
     {
         var (c, actor) = Call(http);
+        if (http.Items[SourceKey] is CheckSourceCaller source)
+        {
+            return await CreateStatusAsSourceAsync(http, c, source, owner, repo, sha);
+        }
+
         var found = await Repositories.FindAsync(c, actor, owner, repo, http.RequestAborted);
         if (found is null)
         {
@@ -395,6 +444,30 @@ public static class ApiEndpoints
         }
 
         return Json((await ApiShapes.StatusesAsync(c, actor, found, [status], http.RequestAborted))[0], StatusCodes.Status201Created);
+    }
+
+    /// <summary>A check reported by a check source: only in its own repository (any other answers 404, as if it were not there), only a check it owns (403).</summary>
+    private static async Task<IResult> CreateStatusAsSourceAsync(HttpContext http, GitContext c, CheckSourceCaller source, string owner, string repo, string sha)
+    {
+        var found = await Repositories.FindAsync(c, Actor.System("check source"), owner, repo, http.RequestAborted);
+        if (found is null || found.Id != source.RepositoryId)
+        {
+            return NotFound();
+        }
+
+        if (await BodyAsync<ApiCreateStatusOption>(http) is not { } option)
+        {
+            return Error(StatusCodes.Status422UnprocessableEntity, Text.T("Api.Body"));
+        }
+
+        var (status, errors) = await CommitStatuses.CreateAsSourceAsync(c, source, found, Uri.UnescapeDataString(sha),
+            new StatusInput(option.State, option.TargetUrl, option.Description, option.Context), http.RequestAborted);
+        if (status is null)
+        {
+            return errors.Any(e => e.Field.Length == 0) ? Error(StatusCodes.Status403Forbidden, errors[0].Message) : Invalid(errors);
+        }
+
+        return Json((await ApiShapes.StatusesAsync(c, Actor.Anonymous, found, [status], http.RequestAborted))[0], StatusCodes.Status201Created);
     }
 
     /// <summary>

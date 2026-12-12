@@ -9,9 +9,9 @@ namespace MatGit.Services;
 /// <summary>A report of a check: its state by the names of Gitea (<c>pending</c>, <c>success</c>, <c>error</c>, <c>failure</c>, <c>warning</c>), where to see it, what it says.</summary>
 public sealed record StatusInput(string? State, string? TargetUrl, string? Description, string? Context);
 
-/// <summary>One report of a check of a commit.</summary>
+/// <summary>One report of a check of a commit: by a person (<see cref="CreatorId"/>) or by a check source (<see cref="SourceId"/>, <see cref="CheckSources"/>).</summary>
 public sealed record StatusView(long Id, string CommitId, string Context, CommitState State, string? TargetUrl, string? Description, long? CreatorId, string? CreatorName,
-    DateTime Created, DateTime Updated);
+    DateTime Created, DateTime Updated, long? SourceId = null, string? SourceName = null);
 
 /// <summary>
 /// The checks of a commit: the newest report of every check (<see cref="Statuses"/>, by name) and what they add up to (<see cref="State"/>: the worst of them; null when
@@ -81,7 +81,10 @@ public static class CommitStatuses
             : await GitReader.ResolveAsync(dir, "refs/heads/" + text, ct) ?? await GitReader.ResolveAsync(dir, "refs/tags/" + text, ct);
     }
 
-    /// <summary>Reports the state of a check of a commit (people who may write). Answers the report, or the errors by field (an empty field: not allowed).</summary>
+    /// <summary>
+    /// Reports the state of a check of a commit (people who may write), unless a check source owns the check (then only it reports it). Answers the report, or the
+    /// errors by field (an empty field: not allowed).
+    /// </summary>
     public static async Task<(StatusView? Status, List<FieldError> Errors)> CreateAsync(GitContext c, Actor actor, RepoView repo, string revision, StatusInput input,
         CancellationToken ct = default)
     {
@@ -90,6 +93,27 @@ public static class CommitStatuses
             return (null, [new FieldError(string.Empty, Text.T("Common.NotAllowed"))]);
         }
 
+        return await ReportAsync(c, actor, null, repo, revision, input, ct);
+    }
+
+    /// <summary>
+    /// Reports the state of a check as a check source (its token <c>mgc_…</c>): only in its own repository, and only the checks it owns. Answers the report, or the
+    /// errors by field (an empty field: not allowed).
+    /// </summary>
+    public static async Task<(StatusView? Status, List<FieldError> Errors)> CreateAsSourceAsync(GitContext c, CheckSourceCaller source, RepoView repo, string revision,
+        StatusInput input, CancellationToken ct = default)
+    {
+        if (repo.Id != source.RepositoryId || repo.IsArchived)
+        {
+            return (null, [new FieldError(string.Empty, Text.T("Common.NotAllowed"))]);
+        }
+
+        return await ReportAsync(c, Actor.System(source.Name), source, repo, revision, input, ct);
+    }
+
+    private static async Task<(StatusView? Status, List<FieldError> Errors)> ReportAsync(GitContext c, Actor actor, CheckSourceCaller? source, RepoView repo,
+        string revision, StatusInput input, CancellationToken ct)
+    {
         var errors = new List<FieldError>();
         var commit = await ResolveAsync(c, repo, revision, ct);
         if (commit is null)
@@ -126,6 +150,18 @@ public static class CommitStatuses
             return (null, errors);
         }
 
+        // a check a source owns is reported by that source only; a source reports only the checks it owns
+        var owners = (await CheckSources.ClaimsAsync(c.Db, repo.Id, ct)).Where(s => s.Owns(context)).ToList();
+        if (source is null && owners.Count > 0)
+        {
+            return (null, [new FieldError(string.Empty, Text.T("Statuses.Context.Bound", context, string.Join(", ", owners.Select(s => s.Name))))]);
+        }
+
+        if (source is not null && owners.All(s => s.Id != source.Id))
+        {
+            return (null, [new FieldError(string.Empty, Text.T("Statuses.Context.NotOwned", context))]);
+        }
+
         if (await c.Db.CommitStatuses.CountAsync(s => s.RepositoryId == repo.Id && s.CommitId == commit, ct) >= MaxPerCommit)
         {
             return (null, [new FieldError("Sha", Text.T("Statuses.TooMany", MaxPerCommit))]);
@@ -139,11 +175,13 @@ public static class CommitStatuses
             State = state!.Value,
             TargetUrl = target,
             Description = description,
-            CreatorId = actor.UserId,
+            CreatorId = source is null ? actor.UserId : null,
+            SourceId = source?.Id,
         };
         c.Db.CommitStatuses.Add(row);
         await c.Db.SaveChangesAsync(ct);
-        var view = new StatusView(row.Id, row.CommitId, row.Context, row.State, row.TargetUrl, row.Description, row.CreatorId, actor.Name, row.CreateDate, row.UpdateDate);
+        var view = new StatusView(row.Id, row.CommitId, row.Context, row.State, row.TargetUrl, row.Description, row.CreatorId, source is null ? actor.Name : null, row.CreateDate,
+            row.UpdateDate, source?.Id, source?.Name);
         await Webhooks.StatusAsync(c, actor, repo, view, ct);
         return (view, []);
     }
@@ -163,11 +201,15 @@ public static class CommitStatuses
         return (items, total);
     }
 
-    /// <summary>The checks of a commit: the newest report of every one (by name) and the worst of them.</summary>
+    /// <summary>
+    /// The checks of a commit: the newest report of every one (by name) and the worst of them. Of a check a source owns only the reports of its owners count
+    /// (<see cref="CheckSources.Counts"/>): an older report of a person, or of a source deleted since, is left out.
+    /// </summary>
     public static async Task<CombinedStatus> CombinedAsync(GitContext c, RepoView repo, string commit, CancellationToken ct = default)
     {
+        var claims = await CheckSources.ClaimsAsync(c.Db, repo.Id, ct);
         var rows = await Views(c.Db.CommitStatuses.AsNoTracking().Where(s => s.RepositoryId == repo.Id && s.CommitId == commit)).ToListAsync(ct);
-        var latest = Latest(rows);
+        var latest = Latest(rows.Where(s => CheckSources.Counts(claims, s.Context, s.SourceId)));
         return new CombinedStatus(commit, Worst(latest.Select(s => s.State)), latest);
     }
 
@@ -180,8 +222,9 @@ public static class CommitStatuses
             return [];
         }
 
-        var rows = await db.CommitStatuses.AsNoTracking().Where(s => s.RepositoryId == repoId && ids.Contains(s.CommitId))
-            .Select(s => new { s.Id, s.CommitId, s.Context, s.State }).ToListAsync(ct);
+        var claims = await CheckSources.ClaimsAsync(db, repoId, ct);
+        var rows = (await db.CommitStatuses.AsNoTracking().Where(s => s.RepositoryId == repoId && ids.Contains(s.CommitId))
+            .Select(s => new { s.Id, s.CommitId, s.Context, s.State, s.SourceId }).ToListAsync(ct)).Where(s => CheckSources.Counts(claims, s.Context, s.SourceId));
         return rows.GroupBy(r => r.CommitId).ToDictionary(
             g => g.Key,
             g => Worst(g.GroupBy(r => r.Context).Select(x => x.MaxBy(r => r.Id)!.State))!.Value,
@@ -199,5 +242,5 @@ public static class CommitStatuses
 
     private static IQueryable<StatusView> Views(IQueryable<CommitStatus> query)
         => query.Select(s => new StatusView(s.Id, s.CommitId, s.Context, s.State, s.TargetUrl, s.Description, s.CreatorId,
-            s.Creator == null ? null : s.Creator.Owner!.Name, s.CreateDate, s.UpdateDate));
+            s.Creator == null ? null : s.Creator.Owner!.Name, s.CreateDate, s.UpdateDate, s.SourceId, s.Source == null ? null : s.Source.Name));
 }

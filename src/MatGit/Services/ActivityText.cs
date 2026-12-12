@@ -60,6 +60,10 @@ public static class ActivityText
                 return ("users", Text.T("Feed.OrgMember", who, a.Detail ?? string.Empty, target));
             case "branch.rule":
                 return ("shield", Text.T("Feed.BranchRule", who, a.Detail ?? string.Empty, target));
+            case "check.source":
+                return ("key", Text.T("Feed.CheckSource", who, a.Detail ?? string.Empty, target));
+            case "check.source.delete":
+                return ("trash", Text.T("Feed.CheckSourceDeleted", who, a.Detail ?? string.Empty, target));
             default:
                 return ("activity", $"{who}: {a.Action} {target}".Trim());
         }

@@ -366,7 +366,9 @@ public static class ApiShapes
             Description = s.Description ?? string.Empty,
             Url = $"{ApiRoot(c)}/repos/{repo.FullName}/statuses/{s.CommitId}",
             Context = s.Context,
-            Creator = Person(users, s.CreatorId),
+            Creator = s.SourceName is { } source
+                ? new ApiUser { Id = -1, Login = source, Username = source, FullName = source, Email = NoReply(source) }
+                : Person(users, s.CreatorId),
             CreatedAt = Utc(s.Created),
             UpdatedAt = Utc(s.Updated),
         }).ToList();

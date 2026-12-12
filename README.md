@@ -146,6 +146,16 @@ branch add up; they hold for everybody, administrators too (they change the rule
 so a push that breaks one is refused as a whole (`remote: MatGit: main takes changes only through a pull request.`); the browser and the merge button ask the
 same rules.
 
+**Check sources** bind a check to the runner that reports it, so nobody with write access can set a required check to green by hand. Under **Settings →
+Checks** the administrators register a source (a CI runner or an app) with the names of the checks it owns (`ci/build`, or `ci/*`); it gets a token of its own,
+`mgc_…`, shown once. From then on only that source reports those checks (a person gets 403), the token does nothing else (no other call, no other repository),
+and a branch rule counts only the reports of the source (older reports of people no longer count; deleting the source takes its reports out of the count too). A
+check no source owns is reported by whoever may write, as before.
+
+```bash
+curl -X POST -H "Authorization: token mgc_…" -H "Content-Type: application/json"   -d '{"state":"success","context":"ci/build"}'   https://git.example.com/api/v1/repos/<owner>/<repo>/statuses/<commit>
+```
+
 ## REST API
 
 `/api/v1` follows the Gitea API (paths, parameters, JSON in snake_case, `X-Total-Count` and `Link` on lists, `page` and `limit` up to 50), so `tea` and the
@@ -168,7 +178,7 @@ may not see is 404.
 | `POST /user/repos`, `POST /orgs/{org}/repos` | a new repository (`name`, `description`, `private`, `auto_init`, `gitignores`, `default_branch`) |
 | `GET`, `DELETE /repos/{owner}/{repo}` | a repository; delete it (its administrators) |
 | `GET /repos/{owner}/{repo}/branches`, `…/branches/{branch}`, `…/labels` | branches with their last commit and what their rules require (`protected`, `status_check_contexts`), labels |
-| `POST`, `GET /repos/{owner}/{repo}/statuses/{sha}` | report the state of a check of a commit (people who may write); its reports, newest first (`state`) |
+| `POST`, `GET /repos/{owner}/{repo}/statuses/{sha}` | report the state of a check of a commit (people who may write, or the check source that owns it with `mgc_…`); its reports, newest first (`state`) |
 | `GET /repos/{owner}/{repo}/commits/{ref}/statuses`, `…/commits/{ref}/status` | the reports of a commit, branch or tag; the newest of each check together with their worst state |
 | `GET`, `POST /repos/{owner}/{repo}/issues` | issues and pull requests (`state`, `type=issues\|pulls`, `q`, `labels`); open an issue |
 | `GET`, `PATCH /repos/{owner}/{repo}/issues/{index}` | one; change its title, text or `state` (`open`, `closed`) |

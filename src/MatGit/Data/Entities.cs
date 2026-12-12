@@ -494,10 +494,38 @@ public sealed class CommitStatus : Entity
 
     public string? Description { get; set; }
 
-    /// <summary>Who reported it (the person of the token); null once the account was erased.</summary>
+    /// <summary>Who reported it (the person of the token); null once the account was erased, and for a report of a check source.</summary>
     public long? CreatorId { get; set; }
 
     public User? Creator { get; set; }
+
+    /// <summary>The check source that reported it (<see cref="CheckSource"/>, its token <c>mgc_…</c>); null for a report of a person, and once the source was deleted.</summary>
+    public long? SourceId { get; set; }
+
+    public CheckSource? Source { get; set; }
+}
+
+/// <summary>
+/// A check source of a repository: a CI runner or an app that reports checks with a token of its own (<c>mgc_…</c>, kept as a hash only). The names of the checks it
+/// owns (<see cref="Contexts"/>, patterns with <c>*</c>) are bound to it: nobody else reports them, and a branch rule counts only its reports of them.
+/// </summary>
+public sealed class CheckSource : Entity
+{
+    public long RepositoryId { get; set; }
+
+    public Repository? Repository { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The names of the checks the source owns, one per line; <c>*</c> stands for any text (<c>ci/*</c>).</summary>
+    public string Contexts { get; set; } = string.Empty;
+
+    public string SecretHash { get; set; } = string.Empty;
+
+    /// <summary>The first characters of the secret, so the administrators recognise it.</summary>
+    public string SecretPrefix { get; set; } = string.Empty;
+
+    public DateTime? LastUsedDate { get; set; }
 }
 
 /// <summary>

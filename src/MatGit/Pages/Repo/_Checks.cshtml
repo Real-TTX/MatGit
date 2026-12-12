@@ -10,6 +10,10 @@
             {
                 <span class="mat-pill mat-pill--plain">@L["Statuses.Required"]</span>
             }
+            @if (s.SourceName is { } source)
+            {
+                <span class="mat-pill mat-pill--plain" data-tip="@L["Statuses.Source", source]">@Ui.Icon("server")<span>@source</span></span>
+            }
             @if (!string.IsNullOrEmpty(s.Description))
             {
                 <span class="mg-checks__text">@s.Description</span>
