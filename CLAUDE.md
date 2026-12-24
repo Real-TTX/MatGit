@@ -18,10 +18,10 @@ checks before a merge) hold for git over HTTP and SSH (a `pre-receive` hook of M
 
 Part of the Mat family on **MatPlatform 2.4** (MatDesign `docs/PLATFORM.md`): MatGit **consumes** `identity.oidc` (MatIdentity) and `mail.smtp` (MatSMTP), both
 optional, provides nothing yet, and **contributes** the launcher Git (quick actions New repository, Explore, My issues, Access tokens) and two admin widgets.
-MatGit is in MatDesign's `AppRegistry` (accent `#7c5a00`, glyph `commit-graph`, port 7084) since MatUi 0.13.2: the accent comes from `matui.apps.css`, `app.css` sets no colour.
+MatGit is in MatDesign's `AppRegistry` (accent `#7c5a00`, glyph `commit-graph`, port 7084): the accent comes from `matui.apps.css`, `app.css` sets no colour.
 
 Stack: ASP.NET Core on **.NET 10**, C#, **Razor Pages**, EF Core + **PostgreSQL**, the **git** program (2.38 or later; the image installs it), Markdig for
-Markdown, the **MatUi** toolkit of MatDesign (`wwwroot/matui`, release **0.13.2**, bundled from `origin/main`: never edit by hand), plain JavaScript without a
+Markdown, the **MatUi** toolkit of MatDesign (`wwwroot/matui`, release **0.20.0**, bundled from `origin/main`: never edit by hand), plain JavaScript without a
 build step. Docker-first. Web port **7084**, git over SSH **7022** (pgAdmin 7085, local Postgres 7086). The image installs `git` and `openssh-server`. UI languages: English and German (catalog in `Resources/Texts/*.json`, German
 with "du"). Accent: bronze `#7c5a00` (white text 6.3:1; links are the toolkit's, derived from it; logo tint `#ead8b7`, word mark on dark `#d5a646`). It was rust `#9c3d12` until 2026-12-02, 0.19 from Matcad's rust (MatDesign IDENT-04 asks for 0.45).
 
@@ -96,21 +96,22 @@ src/MatGit
                              who signs in), Organizations (+ People), Repositories, Collaborators,
                              CodeBrowser, FileEditor, Issues, Labels, PullRequests, CommitStatuses (the checks CI systems report), CheckSources (the runners that own checks, tokens mgc_…), BranchRules (patterns, what
                              a push and a merge may), PushEvents (after every change of refs), Notifications (mails), IssueCounters,
-                             Dashboard, Instance (settings, numbers, housekeeping); MarkdownRenderer, Highlighter, ActivityText; MenuService (the shell), Ui, Dates (+ Ago),
+                             Dashboard, Instance (settings, numbers, housekeeping); MarkdownRenderer, Highlighter, ActivityText (one sentence, or Short inside a block);
+                             LanguageStats (languages by file names), RepoGlances (language, last commit, checks for lists; cached until the next push), FeedView (activity by day, person, repository); MenuService (the shell), Ui, Dates (+ Ago),
                              ListModels (toolbar, pager), ViewModels (the models of the partials)
   MatPlatform/               copy of the shared package (MatDesign, 2.4.0). Never edit here.
   Platform/                  MatGitPlatform (consumes, launcher, widgets, tiles, settings, the action cleanUp, health), MatGitIdentityUsers
-  Controls/                  ONE code base per control: <mg-field>, <mg-buttons>, <mg-table>, <mg-tabs>/<mg-tab>
+  Controls/                  ONE code base per control: <mg-field>, <mg-buttons>, <mg-tabs>/<mg-tab> (no table: lists are rows, see UI)
   Pages/                     AppPageModel (+ RepoPageModel: the repository of the address, 404 without read access), Index, Overview, About, Error,
                              Explore (repositories, people, organizations), Profile (/{owner}), MyRepos (/Repositories, New), MyIssues (/Issues), Orgs (/Organizations,
                              Edit, Members), Repo (Code, Commits, Commit, Branches, Tags, Find, FileEdit, Issues (+ pulls), IssueNew, Issue, IssueEdit, CommentEdit,
                              Pull, Compare, Labels, LabelEdit, Settings, Collaborators, Rules, RuleEdit (branch rules), Sources, SourceEdit (check sources), Webhooks, WebhookEdit, WebhookDelivery, Fork;
-                             partials _RepoHead, _RefDialog, _CommitList, _Diff, _IssueTable, _Timeline, _CommentForm, _IssueSide, _IssueTitle, _About, _SettingsTabs,
+                             partials _RepoHead, _CloneDialog, _EmptyRepo, _RefDialog, _CommitList, _Diff, _IssueTable, _IssueRow, _Timeline, _CommentForm, _IssueSide, _IssueTitle, _About, _SettingsTabs,
                              _DeliveryState, _StatusIcon, _Checks, _RulesHowTo, _SourcesHowTo),
                              Account (Login, Register, profile, Password, Tokens, Keys (SSH), Data, Logout),
                              Admin (Users, Organizations, Repositories, Connections, Activity, System), Shared (_Layout, _Menu, _Toolbar, _Pager, _Empty, _Feed,
-                             _RepoTable, _MemberTable, _Commands …)
-  wwwroot/                   css/app.css (mg-*: code, diff, Markdown, timeline, checks), js (offline, pwa, repo, zone), sw.js (shell cache, the read pages
+                             _RepoTable, _RepoFacts, _MemberTable, _Commands, _Wordmark …)
+  wwwroot/                   css/app.css (mg-*: rows, hues, overview, repository head, code, diff, Markdown, timeline, merge box, checks), js (offline, pwa, repo, zone), sw.js (shell cache, the read pages
                              network-first with a copy; git, raw and archives never touched), manifest, robots.txt, llms.txt
 tests/MatGit.Tests           unit + git + database + git-over-HTTP + git-over-SSH + webhook + API + checks tests
 ```
@@ -192,11 +193,15 @@ the business layer (a `RepoView` of `Repositories.FindAsync` is the proof of rea
 messages of the business layer. A handler that takes only `HttpContext` is wrapped with `Typed(...)` (else ASP.NET takes it for a `RequestDelegate` and drops
 its answer). `/api` itself (without `v1`) belongs to MatPlatform.
 
-**UI (MatDesign rules)**: CRUD = list page (toolbar above, table, pager under it, actions left below) + separate edit page (Save, Back, other buttons, space,
+**UI (MatDesign rules)**: CRUD = list page (toolbar above, rows, pager under it, actions left below) + separate edit page (Save, Back, other buttons, space,
 Delete; FORM-09: no danger zone). A repository has **tabs** (Code, Issues, Pull requests, Commits, Branches, Tags, Settings), its settings (General,
 Collaborators, Branches (the branch rules), Checks (the check sources), Webhooks: the edit page of a webhook is Save, Back, Test, space, Delete, with its recent deliveries under it), a pull request (Conversation,
-Commits, Files changed). Actions of a repository are under its content (the card About: Star, Fork), never in the
-page head. Every `td` has `data-label`. A form that posts with an `action` carries `asp-antiforgery="true"`. The version at the foot of the menu links to `/About`.
+Commits, Files changed). `_RepoHead` is the one compact head of all its pages: tile, owner / name (the only h1), state, and Star, Fork, Clone (a dialog with
+HTTPS, SSH and the archives); the description only on the code; on a phone Star, Fork and Clone only on the tab Code.
+**Lists are rows, never tables:** `ul.mat-itemlist.mat-itemlist--inset.mg-rows` > `li.mg-row` with `mg-row__lead` (tile, avatar, state), `mg-row__main` (`mg-row__title` with
+`a.mg-row__link`, whose area is the whole row; `mg-row__text`; `mg-row__meta`) and `mg-row__end`; on a phone the same row (`mg-row--wrap` puts the end below, `mg-row__hide`
+leaves a detail out). People are `Ui.Avatar(name)`, repositories `Ui.RepoTile(…)`: one of eight hues by the name, the only literal colours of `app.css`.
+The README and comments are Markdown with headings one level lower (one h1 per page) and `align` instead of inline styles (the CSP forbids them). A form that posts with an `action` carries `asp-antiforgery="true"`. The version at the foot of the menu links to `/About`.
 The code view, the diff and Markdown are the special UI of the app (`mg-code`, `mg-diff`, `mg-markdown`), coloured only with tokens of the toolkit.
 
 **Code**: Microsoft C# guidelines, file-scoped namespaces, `.editorconfig`. The business layer is static classes taking the context and the actor; no database

@@ -7,6 +7,8 @@ A **Git server of your own** with a web interface – an alternative to Gitea, b
 - **Repositories** of people and organizations: clone and push over HTTPS (the smart HTTP protocol of git, versions 0, 1 and 2) or **SSH** (OpenSSH, port 7022,
   with the keys of the people), public and private ones,
   empty, with a first README and `.gitignore`, or **imported** from GitHub, GitLab, Gitea or any https address. Forks, stars, archived repositories.
+- An **overview** of what waits for you (assigned to you, pull requests to review, failed checks), your last repositories with language, last commit and checks, and
+  what happened, by day.
 - **Code** in the browser: folders with the last commit of each entry and the README, files with line numbers and highlighting, Markdown rendered, pictures,
   the history of a ref or a path, commits with their diff, branches (ahead / behind the default branch), tags, archives (ZIP, tar.gz), *Go to file*.
   Files are **edited, created, renamed and deleted in the browser**, on a branch or on a new branch for a pull request.
@@ -23,28 +25,31 @@ A **Git server of your own** with a web interface – an alternative to Gitea, b
 - A **REST API** under `/api/v1`, modelled on the Gitea API, so tools such as `tea` work: the person, repositories, branches, labels, issues with comments,
   pull requests, the statuses of commits; authenticated with the same access tokens.
 
-Part of the Mat family: the look is [MatDesign](https://github.com/Real-TTX/MatDesign)'s MatUi (0.13.2), the platform contract is MatPlatform 2.4 (contract 2).
+Part of the Mat family: the look is [MatDesign](https://github.com/Real-TTX/MatDesign)'s MatUi (0.20.0), the platform contract is MatPlatform 2.4 (contract 2).
 English and German, a PWA (installable, the pages seen last stay readable offline).
 
-<p align="center"><img src="docs/images/repository.png" alt="A repository: its branch, the files with their last commits, the README and the clone address" width="900"></p>
+<p align="center"><img src="docs/images/repository.png" alt="A repository: its branch, the files with their last commits, the README and the languages" width="900"></p>
 
 ## Screenshots
 
 | | |
 |---|---|
-| ![Overview](docs/images/overview.png) The overview: your repositories and what happened | ![A file](docs/images/file.png) A file with line numbers and highlighting |
+| ![Overview](docs/images/overview.png) The overview: what waits for you, your repositories, what happened | ![A file](docs/images/file.png) A file with line numbers and highlighting |
 | ![Commits](docs/images/commits.png) The history of a branch | ![A commit](docs/images/commit.png) A commit with its diff |
-| ![Issues](docs/images/issues.png) Issues with search, filters, labels and assignees | ![An issue](docs/images/issue.png) The conversation of an issue |
-| ![A pull request](docs/images/pull.png) A pull request, ready to merge | ![Files changed](docs/images/pull-files.png) The files a pull request changes |
+| ![Issues](docs/images/issues.png) Issues with search, filters, labels, comments and assignees | ![An issue](docs/images/issue.png) The conversation of an issue |
+| ![A pull request](docs/images/pull.png) A pull request with its checks, ready to merge | ![Files changed](docs/images/pull-files.png) The files a pull request changes, as a list and as a diff |
 | ![Compare](docs/images/compare.png) Comparing two branches before opening a pull request | ![Branches](docs/images/branches.png) Branches, ahead and behind |
 | ![New repository](docs/images/new-repository.png) A new repository, or an import | ![Explore](docs/images/explore.png) Everything you may read |
 | ![An organization](docs/images/organization.png) An organization and its repositories | ![Settings](docs/images/settings.png) The settings of a repository |
 | ![Tokens](docs/images/tokens.png) Access tokens for git | ![System](docs/images/system.png) The settings and numbers of the installation |
-| ![Dark](docs/images/file-dark.png) Dark mode | ![Connections](docs/images/connections.png) The Connections area of the platform |
+| ![Dark](docs/images/overview-dark.png) Dark mode | ![A diff in the dark](docs/images/pull-files-dark.png) A diff in the dark mode |
+| ![A file in the dark](docs/images/file-dark.png) A file in the dark mode | ![Connections](docs/images/connections.png) The Connections area of the platform |
 
 <p align="center">
+  <img src="docs/images/phone-overview.png" alt="The overview on a phone" width="240">
   <img src="docs/images/phone-repository.png" alt="A repository on a phone" width="240">
   <img src="docs/images/phone-file.png" alt="A file on a phone" width="240">
+  <img src="docs/images/phone-issue.png" alt="An issue on a phone" width="240">
   <img src="docs/images/phone-menu.png" alt="The menu on a phone" width="240">
 </p>
 

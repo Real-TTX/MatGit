@@ -70,8 +70,8 @@ else
 
             @{
                 var checks = Model.Checks is { } found && (found.Statuses.Count > 0 || Model.Required.Count > 0) ? found : null;
-                var (state, stateIcon) = m is null ? ("plain", "list-checks") : m.Problem is not null ? ("warn", "alert") : m.UpToDate ? ("plain", "info")
-                    : !m.CanMerge ? ("error", "x-circle") : !m.ChecksPassed ? ("warn", "clock") : ("ok", "merge");
+                var (stateIcon, state) = m is null ? ("list-checks", "plain") : m.Problem is not null ? ("alert", "warn") : m.UpToDate ? ("info", "plain")
+                    : !m.CanMerge ? ("x-circle", "error") : !m.ChecksPassed ? ("clock", "warn") : ("merge", "ok");
             }
             @if (checks is not null || m is not null)
             {
