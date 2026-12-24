@@ -27,7 +27,7 @@ public sealed record RepoView(long Id, long OwnerId, string OwnerName, OwnerKind
 
 /// <summary>A row of a list of repositories.</summary>
 public sealed record RepoRow(long Id, string OwnerName, string Name, string? Description, bool IsPrivate, bool IsArchived, bool IsFork, int Stars, int Forks, int OpenIssues,
-    long Size, DateTime Updated, DateTime? LastPush)
+    long Size, DateTime Updated, DateTime? LastPush, int OpenPulls, bool IsEmpty, string DefaultBranch)
 {
     public string FullName => $"{OwnerName}/{Name}";
 
@@ -182,7 +182,7 @@ public static class Repositories
         var matching = await query.CountAsync(ct);
         var items = await query.Skip((criteria.Page - 1) * criteria.PageSize).Take(criteria.PageSize)
             .Select(r => new RepoRow(r.Id, r.Owner!.Name, r.Name, r.Description, r.IsPrivate, r.IsArchived, r.ForkOfId != null, r.StarCount, r.ForkCount, r.OpenIssueCount,
-                r.Size, r.UpdateDate, r.LastPushDate))
+                r.Size, r.UpdateDate, r.LastPushDate, r.OpenPullCount, r.IsEmpty, r.DefaultBranch))
             .ToListAsync(ct);
         return new RepoList(items, total, matching);
     }
@@ -195,7 +195,7 @@ public static class Repositories
             .Where(r => EF.Functions.ILike(r.Owner!.Name + "/" + r.Name, pattern) || EF.Functions.ILike(r.Description ?? string.Empty, pattern))
             .OrderByDescending(r => r.StarCount).ThenByDescending(r => r.LastPushDate ?? r.UpdateDate).Take(max)
             .Select(r => new RepoRow(r.Id, r.Owner!.Name, r.Name, r.Description, r.IsPrivate, r.IsArchived, r.ForkOfId != null, r.StarCount, r.ForkCount, r.OpenIssueCount,
-                r.Size, r.UpdateDate, r.LastPushDate))
+                r.Size, r.UpdateDate, r.LastPushDate, r.OpenPullCount, r.IsEmpty, r.DefaultBranch))
             .ToListAsync(ct);
     }
 

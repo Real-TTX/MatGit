@@ -21,14 +21,27 @@
         DiffStatus.Renamed or DiffStatus.Copied => "mat-pill--info",
         _ => "mat-pill--plain",
     };
+    Microsoft.AspNetCore.Html.IHtmlContent StatusIcon(DiffStatus s)
+    {
+        var (letter, cls) = s switch { DiffStatus.Added => ("+", "add"), DiffStatus.Deleted => ("−", "del"), DiffStatus.Renamed or DiffStatus.Copied => ("→", "ren"), _ => ("•", "mod") };
+        return new Microsoft.AspNetCore.Html.HtmlString($"<span class=\"mg-diff__mark mg-diff__mark--{cls}\" aria-hidden=\"true\">{letter}</span><span class=\"mat-sr-only\">{System.Net.WebUtility.HtmlEncode(L[StatusKey(s)].Value)}</span>");
+    }
     var index = 0;
 }
 <div class="mg-diff">
-    <p class="mg-diff__sum">
-        @L[files.Count == 1 ? "Diff.SummaryOne" : "Diff.Summary", files.Count]
-        <span class="mg-add">+@d.Additions</span>
-        <span class="mg-del">−@d.Deletions</span>
-    </p>
+    <details class="mat-card mg-diff__files" open>
+        <summary>
+            @Ui.Icon("chevron-right")
+            <span>@L[files.Count == 1 ? "Diff.SummaryOne" : "Diff.Summary", files.Count]</span>
+            <span class="mg-diff__nums"><span class="mg-add">+@d.Additions</span> <span class="mg-del">−@d.Deletions</span></span>
+        </summary>
+        <ul aria-label="@L["Diff.FileList"]">
+            @for (var n = 0; n < files.Count; n++)
+            {
+                <li><a href="#diff-@(n + 1)">@StatusIcon(files[n].Status)<span class="mat-mono mg-diff__name">@files[n].Path</span><span class="mg-diff__nums"><span class="mg-add">+@files[n].Additions</span> <span class="mg-del">−@files[n].Deletions</span></span></a></li>
+            }
+        </ul>
+    </details>
     @if (d.Truncated)
     {
         <div class="mat-alert mat-alert--warning" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@L["Diff.Truncated"]</div></div>
@@ -38,8 +51,7 @@
         index++;
         var id = "diff-" + index;
         <section class="mat-card mg-diff__file" id="@id" aria-labelledby="@id-path">
-            <div class="mat-card__head mg-diff__head">
-                <span class="mat-pill @Tone(f.Status)">@L[StatusKey(f.Status)]</span>
+            <div class="mg-diff__head">
                 <h3 class="mg-diff__path mat-mono" id="@id-path">
                     @if (f.Status is DiffStatus.Renamed or DiffStatus.Copied)
                     {
@@ -54,6 +66,10 @@
                         @f.Path
                     }
                 </h3>
+                @if (f.Status != DiffStatus.Modified)
+                {
+                    <span class="mat-pill @Tone(f.Status)">@L[StatusKey(f.Status)]</span>
+                }
                 <span class="mg-diff__nums"><span class="mg-add">+@f.Additions</span> <span class="mg-del">−@f.Deletions</span></span>
             </div>
             @if (f.IsBinary)

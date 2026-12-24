@@ -5,18 +5,25 @@
     ViewData["Title"] = Ui.AppName;
     ViewData["Index"] = true;
     ViewData["AuthClass"] = "mg-landing";
+    var features = new (string Icon, string Title, string Text)[]
+    {
+        ("repo", L["Landing.Repos.Title"].Value, L["Landing.Repos.Text"].Value),
+        ("pull", L["Landing.Pulls.Title"].Value, L["Landing.Pulls.Text"].Value),
+        ("issue", L["Landing.Issues.Title"].Value, L["Landing.Issues.Text"].Value),
+        ("users", L["Landing.Teams.Title"].Value, L["Landing.Teams.Text"].Value),
+    };
 }
 
 <section class="mg-hero">
-    @Ui.Logo("lg")
-    <h1>MatGit</h1>
+    <partial name="_Wordmark" />
+    <h1>@L["Landing.Headline"]</h1>
     <p class="mg-hero__lead">@L["Landing.Lead"]</p>
-    <div class="mat-btn-row mat-btn-row--plain mg-hero__actions">
+    <div class="mg-hero__actions">
         @if (Model.RegistrationOpen)
         {
             <a class="mat-btn mat-btn--primary mat-btn--lg" href="/Account/Register">@Ui.Icon("rocket")<span>@L["Landing.Register"]</span></a>
         }
-        <a class="mat-btn mat-btn--secondary mat-btn--lg" href="/Account/Login">@Ui.Icon("login")<span>@L["Account.Login.Title"]</span></a>
+        <a class="mat-btn @(Model.RegistrationOpen ? "mat-btn--secondary" : "mat-btn--primary") mat-btn--lg" href="/Account/Login">@Ui.Icon("login")<span>@L["Account.Login.Title"]</span></a>
         @if (Model.CanExplore)
         {
             <a class="mat-btn mat-btn--ghost mat-btn--lg" href="/Explore">@Ui.Icon("compass")<span>@L["Explore.Title"]</span></a>
@@ -25,20 +32,14 @@
 </section>
 
 <section class="mg-features" aria-label="@L["Landing.Features"]">
-    <div class="mat-card"><div class="mat-card__body">
-        <h2>@Ui.Icon("repo")@L["Landing.Repos.Title"]</h2>
-        <p>@L["Landing.Repos.Text"]</p>
-    </div></div>
-    <div class="mat-card"><div class="mat-card__body">
-        <h2>@Ui.Icon("pull")@L["Landing.Pulls.Title"]</h2>
-        <p>@L["Landing.Pulls.Text"]</p>
-    </div></div>
-    <div class="mat-card"><div class="mat-card__body">
-        <h2>@Ui.Icon("issue")@L["Landing.Issues.Title"]</h2>
-        <p>@L["Landing.Issues.Text"]</p>
-    </div></div>
-    <div class="mat-card"><div class="mat-card__body">
-        <h2>@Ui.Icon("users")@L["Landing.Teams.Title"]</h2>
-        <p>@L["Landing.Teams.Text"]</p>
-    </div></div>
+    @foreach (var (icon, title, text) in features)
+    {
+        <div class="mat-card mg-feature">
+            <span class="mat-item__tile mat-item__tile--accent" aria-hidden="true">@Ui.Icon(icon)</span>
+            <div>
+                <h2>@title</h2>
+                <p>@text</p>
+            </div>
+        </div>
+    }
 </section>

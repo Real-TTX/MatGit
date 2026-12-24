@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Markdig;
 using Markdig.Extensions.AutoIdentifiers;
 using Markdig.Renderers;
@@ -19,9 +20,10 @@ public sealed record MarkdownBase(string RepoUrl, string Ref, string Folder)
 /// Markdown as people write it on a forge (README, issues, comments) into HTML that is safe to show: no HTML of the author at all (it is shown as text), only the
 /// extensions that write plain markup (tables, task lists, footnotes, strike-through, automatic links, heading ids), never generic attributes or embedded media.
 /// Every link is checked: http, https, mailto and addresses of this site; anything else (<c>javascript:</c>, <c>data:</c> …) loses its address. Relative links of a
-/// README lead into the repository (files to their page, pictures to their raw file).
+/// README lead into the repository (files to their page, pictures to their raw file). The page has the only h1: headings are one level lower (h1 becomes h2), and the
+/// alignment of a column is an attribute, because the policy of the site allows no inline style.
 /// </summary>
-public static class MarkdownRenderer
+public static partial class MarkdownRenderer
 {
     private static readonly MarkdownPipeline Pipeline = new MarkdownPipelineBuilder()
         .DisableHtml()
@@ -43,6 +45,11 @@ public static class MarkdownRenderer
         }
 
         var document = Markdown.Parse(markdown.Length > 1_000_000 ? markdown[..1_000_000] : markdown, Pipeline);
+        foreach (var heading in document.Descendants<HeadingBlock>())
+        {
+            heading.Level = Math.Min(heading.Level + 1, 6);
+        }
+
         foreach (var link in document.Descendants<LinkInline>())
         {
             link.Url = Rewrite(link.Url, link.IsImage, links);
@@ -69,8 +76,12 @@ public static class MarkdownRenderer
         Pipeline.Setup(renderer);
         renderer.Render(document);
         writer.Flush();
-        return writer.ToString();
+        return ColumnStyle().Replace(writer.ToString(), "<$1 align=\"$2\">");
     }
+
+    /// <summary>What Markdig writes for an aligned column of a table; text of the author never looks like this (its &lt; is written as an entity).</summary>
+    [GeneratedRegex("""<(t[hd]) style="text-align: (left|center|right);">""", RegexOptions.CultureInvariant)]
+    private static partial Regex ColumnStyle();
 
     /// <summary>The address a link may have: safe as it is, made to lead into the repository, or empty.</summary>
     public static string Rewrite(string? url, bool image, MarkdownBase? links)

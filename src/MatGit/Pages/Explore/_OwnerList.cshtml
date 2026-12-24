@@ -18,7 +18,7 @@
             {
                 <li class="mat-item">
                     <a class="mat-item__main" href="/@o.Name">
-                        <span class="mat-item__lead"><span class="mat-avatar" aria-hidden="true">@Ui.Initials(o.DisplayName)</span></span>
+                        <span class="mat-item__lead">@Ui.Avatar(o.DisplayName, "")</span>
                         <span class="mat-item__body">
                             <span class="mat-item__title">@o.DisplayName @if (o.DisplayName != o.Name) { <small class="mg-muted">@o.Name</small> }</span>
                             @if (!string.IsNullOrEmpty(o.Description))

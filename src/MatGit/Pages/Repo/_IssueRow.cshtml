@@ -1,0 +1,44 @@
+@model (IssueRow Issue, bool ShowRepository, string Zone, string? Reason)
+@* one row of a list of issues or pull requests; Reason (the overview) says why it waits for the person *@
+@{
+    var i = Model.Issue;
+    var (icon, tone, word) = i.IsPull
+        ? i.IsMerged ? ("merge", "mg-state--merged", "Pulls.Merged") : i.IsClosed ? ("pull-closed", "mg-state--closed", "Issues.Closed") : ("pull", "mg-state--open", "Issues.Open")
+        : i.IsClosed ? ("issue-closed", "mg-state--closed", "Issues.Closed") : ("issue", "mg-state--open", "Issues.Open");
+    var author = i.AuthorDisplay ?? i.AuthorName ?? L["Issues.Ghost"].Value;
+}
+<li class="mg-row mg-row--top">
+    <span class="mg-row__lead mg-state @tone" title="@L[word]">@Ui.Icon(icon)<span class="mat-sr-only">@L[word]</span></span>
+    <div class="mg-row__main">
+        <div class="mg-row__title">
+            <a class="mg-row__link" href="@i.Url">@i.Title</a>
+            @foreach (var l in i.Labels)
+            {
+                <span class="mat-tag" data-colour="@l.Colour">@l.Name</span>
+            }
+        </div>
+        <div class="mg-row__meta">
+            @if (Model.Reason is not null)
+            {
+                <span class="mg-row__reason">@Model.Reason</span>
+            }
+            <span>@if (Model.ShowRepository) { <a href="@i.RepoUrl">@i.RepoFullName</a><text> </text> }#@i.Number</span>
+            <span class="@(Model.Reason is null ? null : "mg-row__hide")">@L["Issues.Opened", Ago.Of(i.Created, Model.Zone)] @L["Issues.By", author]</span>
+            @if (i.HeadBranch is not null && Model.Reason is null)
+            {
+                <span class="mg-row__ref">@Ui.Icon("branch")<span class="mat-mono">@i.HeadBranch</span></span>
+            }
+        </div>
+    </div>
+    <div class="mg-row__end">
+        <partial name="Repo/_StatusIcon" model="@i.Checks" />
+        @if (i.Comments > 0)
+        {
+            <span class="mg-row__count" data-tip="@(i.Comments == 1 ? L["Issues.CommentsOne"].Value : L["Issues.CommentsCount", i.Comments].Value)">@Ui.Icon("message-square")<span aria-hidden="true">@i.Comments</span><span class="mat-sr-only">@(i.Comments == 1 ? L["Issues.CommentsOne"].Value : L["Issues.CommentsCount", i.Comments].Value)</span></span>
+        }
+        @if (i.AssigneeName is not null)
+        {
+            <a class="mg-row__who" href="/@i.AssigneeName" aria-label="@L["Issues.AssignedTo", i.AssigneeDisplay ?? i.AssigneeName]">@Ui.Avatar(i.AssigneeDisplay ?? i.AssigneeName, tip: L["Issues.AssignedTo", i.AssigneeDisplay ?? i.AssigneeName].Value)</a>
+        }
+    </div>
+</li>

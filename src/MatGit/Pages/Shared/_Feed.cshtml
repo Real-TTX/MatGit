@@ -1,31 +1,45 @@
 @model (List<ActivityRow> Rows, string Zone)
-@* What happened, newest first: a list of rows (LIST-15), each with its icon, its sentence and how long ago; the row leads to what it is about. *@
+@* What happened, newest first: by day, then by who did it where (FeedView); each line has its icon, a short sentence and leads to what it is about. *@
 @if (Model.Rows.Count == 0)
 {
-    <p class="mg-muted">@L["Feed.Empty"]</p>
+    <p class="mg-feed__empty">@L["Feed.Empty"]</p>
 }
 else
 {
-    <ul class="mat-itemlist mat-itemlist--compact mg-feed">
-        @foreach (var a in Model.Rows)
+    var today = Dates.Today(Model.Zone);
+    <div class="mg-feed">
+        @foreach (var day in FeedView.Days(Model.Rows, Model.Zone))
         {
-            var (icon, text) = ActivityText.Describe(a);
-            <li class="mat-item">
-                @if (a.Url is not null)
+            <h3 class="mg-feed__day">@Dates.Relative(day.Day, today)</h3>
+            <ul class="mg-feed__blocks">
+                @foreach (var b in day.Blocks)
                 {
-                    <a class="mat-item__main" href="@a.Url">
-                        <span class="mat-item__lead">@Ui.Icon(icon)</span>
-                        <span class="mat-item__body"><span class="mat-item__title">@text</span><span class="mat-item__text"><time datetime="@a.Date.ToString("o")">@Ago.Of(a.Date, Model.Zone)</time></span></span>
-                    </a>
+                    <li class="mg-feed__block">
+                        @Ui.Avatar(b.Name)
+                        <div class="mg-feed__main">
+                            <div class="mg-feed__head">
+                                @if (b.UserName is not null) { <a class="mg-feed__who" href="/@b.UserName">@b.Name</a> } else { <span class="mg-feed__who">@b.Name</span> }
+                                @if (b.PlaceUrl is not null) { <a class="mg-feed__place" href="@b.PlaceUrl">@b.Place</a> }
+                                <time class="mg-feed__when" datetime="@b.Latest.ToString("o")" title="@Dates.Stamp(b.Latest, Model.Zone)">@Ago.Of(b.Latest, Model.Zone)</time>
+                            </div>
+                            <ul class="mg-feed__lines">
+                                @foreach (var line in b.Lines.Take(5))
+                                {
+                                    <li class="mg-feed__line @(line.Tone.Length > 0 ? "mg-feed__line--" + line.Tone : "")">
+                                        @Ui.Icon(line.Icon)
+                                        @if (line.Url is not null) { <a href="@line.Url">@line.Text</a> } else { <span>@line.Text</span> }
+                                        @if (line.Times > 1) { <span class="mg-muted">×@line.Times</span> }
+                                    </li>
+                                }
+                                @if (b.Lines.Count > 5)
+                                {
+                                    <li class="mg-feed__line mg-muted">@Ui.Icon("more-horizontal")<span>@L["Feed.More", b.Lines.Count - 5]</span></li>
+                                }
+                            </ul>
+                        </div>
+                    </li>
                 }
-                else
-                {
-                    <div class="mat-item__main">
-                        <span class="mat-item__lead">@Ui.Icon(icon)</span>
-                        <span class="mat-item__body"><span class="mat-item__title">@text</span><span class="mat-item__text"><time datetime="@a.Date.ToString("o")">@Ago.Of(a.Date, Model.Zone)</time></span></span>
-                    </div>
-                }
-            </li>
+            </ul>
         }
-    </ul>
+    </div>
 }

@@ -15,6 +15,16 @@
 
 <div class="mat-list">
     <partial name="_Toolbar" model="Model.Toolbar" />
+    <nav class="mat-seg mg-seg-state" aria-label="@L["Issues.State"]">
+        @foreach (var (state, icon, text) in new[]
+        {
+            ("open", Model.IsPulls ? "pull" : "issue", L["Issues.OpenCount", Model.List.Open].Value),
+            ("closed", Model.IsPulls ? "pull-closed" : "issue-closed", L["Issues.ClosedCount", Model.List.Closed].Value),
+        })
+        {
+            <a class="mat-seg__btn @(Model.State == state ? "is-active" : "")" href="@Model.StateUrl(state)" aria-current="@(Model.State == state ? "true" : null)">@Ui.Icon(icon)<span>@text</span></a>
+        }
+    </nav>
 
     @if (Model.List.Items.Count == 0)
     {

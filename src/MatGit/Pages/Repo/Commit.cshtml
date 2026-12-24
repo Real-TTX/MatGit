@@ -12,53 +12,44 @@
 <partial name="Repo/_RepoHead" model="Model" />
 
 <section class="mat-card mg-commit" aria-labelledby="commit-title">
-    <div class="mat-card__body mg-stack">
-        <h2 class="mg-commit__title" id="commit-title">@c.Subject</h2>
-        @if (!string.IsNullOrWhiteSpace(c.Body))
-        {
-            <pre class="mg-pre mg-commit__body">@c.Body</pre>
-        }
-        <dl class="mat-kv">
-            <dt>@L["Commits.Col.Author"]</dt>
-            <dd><span class="mg-person"><span class="mat-avatar mat-avatar--sm" aria-hidden="true">@Ui.Initials(c.Author.Name)</span><span>@c.Author.Name</span></span> · <time datetime="@c.Author.When.ToString("o")">@Dates.Stamp(c.Author.When.UtcDateTime, Model.Zone)</time></dd>
-            @if (c.Committer.Name != c.Author.Name || c.Committer.Email != c.Author.Email)
+    <div class="mg-commit__head">
+        <div class="mg-commit__main">
+            <h2 class="mg-commit__title" id="commit-title">@c.Subject</h2>
+            @if (!string.IsNullOrWhiteSpace(c.Body))
             {
-                <dt>@L["Commits.Committer"]</dt>
-                <dd>@c.Committer.Name · <time datetime="@c.Committer.When.ToString("o")">@Dates.Stamp(c.Committer.When.UtcDateTime, Model.Zone)</time></dd>
+                <pre class="mg-commit__body">@c.Body</pre>
             }
-            <dt>@L["Commits.Col.Id"]</dt>
-            <dd class="mat-mono mg-digest">@c.Id</dd>
-            <dt>@L[c.Parents.Count == 1 ? "Commits.Parent" : "Commits.Parents"]</dt>
-            <dd>
-                @if (c.Parents.Count == 0)
+            <p class="mg-commit__who">
+                @Ui.Avatar(c.Author.Name)<strong>@c.Author.Name</strong><time datetime="@c.Author.When.ToString("o")">@Dates.Stamp(c.Author.When.UtcDateTime, Model.Zone)</time>
+                @if (c.Committer.Name != c.Author.Name || c.Committer.Email != c.Author.Email)
                 {
-                    <span class="mg-muted">@L["Commits.Root"]</span>
+                    <span>· @L["Commits.Committer"]: @c.Committer.Name, <time datetime="@c.Committer.When.ToString("o")">@Dates.Stamp(c.Committer.When.UtcDateTime, Model.Zone)</time></span>
                 }
-                @foreach (var p in c.Parents)
-                {
-                    <a class="mat-mono" href="@r.Url/commit/@p">@p[..8]</a>
-                }
-            </dd>
-        </dl>
-    </div>
-</section>
-
-@if (Model.Checks.Statuses.Count > 0)
-{
-    <section class="mat-card mg-merge" aria-labelledby="checks-title">
-        <div class="mat-card__head">
-            <h2 class="mat-card__title" id="checks-title">@Ui.Icon("list-checks")@L["Statuses.Title"]</h2>
-            <partial name="Repo/_StatusIcon" model="@Model.Checks.State" />
+            </p>
         </div>
-        <div class="mat-card__body">
+        <a class="mat-btn mat-btn--secondary" href="@r.Url/src/@c.Id">@Ui.Icon("folder-open")<span>@L["Commits.Browse"]</span></a>
+    </div>
+    @if (Model.Checks.Statuses.Count > 0)
+    {
+        <div class="mg-commit__checks mg-stack">
+            <h3 class="mg-merge__title" id="checks-title"><partial name="Repo/_StatusIcon" model="@Model.Checks.State" />@L["Statuses.Title"]</h3>
             <partial name="Repo/_Checks" model="@((Model.Checks.Statuses, (IReadOnlyList<string>)[]))" />
         </div>
-    </section>
-}
-
-<div class="mat-actions">
-    <a class="mat-btn mat-btn--secondary" href="@r.Url/src/@c.Id">@Ui.Icon("folder-open")<span>@L["Commits.Browse"]</span></a>
-    <a class="mat-btn mat-btn--ghost" href="@r.Url/commits">@Ui.Icon("back")<span>@L["Commits.All"]</span></a>
-</div>
+    }
+    <div class="mg-commit__foot">
+        <span>@L["Commits.Col.Id"] <span class="mat-mono mg-digest">@c.Id</span></span>
+        <span>
+            @L[c.Parents.Count == 1 ? "Commits.Parent" : "Commits.Parents"]
+            @if (c.Parents.Count == 0)
+            {
+                @L["Commits.Root"]
+            }
+            @foreach (var p in c.Parents)
+            {
+                <a class="mat-mono" href="@r.Url/commit/@p">@p[..8]</a>
+            }
+        </span>
+    </div>
+</section>
 
 <partial name="Repo/_Diff" model="@(new DiffModel(r, Model.Diff, c.Id))" />

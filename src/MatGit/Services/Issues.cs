@@ -10,7 +10,8 @@ public sealed record LabelView(long Id, string Name, string Colour, string? Desc
 
 /// <summary>A row of a list of issues or pull requests.</summary>
 public sealed record IssueRow(long Id, int Number, string Title, bool IsPull, bool IsClosed, bool IsMerged, string? AuthorName, string? AssigneeName, DateTime Created,
-    DateTime Updated, int Comments, IReadOnlyList<LabelView> Labels, string RepoUrl, string RepoFullName)
+    DateTime Updated, int Comments, IReadOnlyList<LabelView> Labels, string RepoUrl, string RepoFullName, string? AuthorDisplay = null, string? AssigneeDisplay = null,
+    DateTime? Closed = null, string? HeadBranch = null, CommitState? Checks = null)
 {
     public string Url => $"{RepoUrl}/{(IsPull ? "pulls" : "issues")}/{Number}";
 }
@@ -23,7 +24,7 @@ public sealed record IssueList(List<IssueRow> Items, int Total, int Matching, in
 /// <summary>An issue or a pull request with what the actor may do with it.</summary>
 public sealed record IssueView(long Id, int Number, string Title, string Body, string BodyHtml, bool IsPull, bool IsClosed, DateTime? ClosedDate, long? AuthorId,
     string? AuthorName, string? AuthorDisplay, long? AssigneeId, string? AssigneeName, DateTime Created, DateTime Updated, IReadOnlyList<LabelView> Labels,
-    bool CanEdit, bool CanManage, bool CanComment, bool CanChangeState);
+    bool CanEdit, bool CanManage, bool CanComment, bool CanChangeState, string? AssigneeDisplay = null);
 
 /// <summary>An entry of the timeline: a comment or an event (closed, reopened, merged, renamed, assigned, labels, pushed).</summary>
 public sealed record CommentView(long Id, CommentKind Kind, string Body, string BodyHtml, string? Detail, long? AuthorId, string? AuthorName, string? AuthorDisplay,
@@ -88,6 +89,30 @@ public static class Issues
         return await QueryAsync(c, actor, all, criteria with { Assignee = null, Author = null }, ct);
     }
 
+    /// <summary>
+    /// What waits for the person: open issues and pull requests assigned to them, open pull requests of others in repositories they may merge into, and their own pull
+    /// requests whose checks failed. Each once, the last changed first within its reason.
+    /// </summary>
+    public static async Task<List<(IssueRow Issue, string Reason)>> AttentionAsync(GitContext c, Actor actor, int take, CancellationToken ct = default)
+    {
+        if (actor.UserId is not { } me)
+        {
+            return [];
+        }
+
+        var owner = actor.OwnerId ?? 0;
+        var readable = Permissions.Readable(c.Db, actor).Where(r => !r.IsArchived).Select(r => r.Id);
+        var open = c.Db.Issues.AsNoTracking().Where(i => !i.IsClosed && readable.Contains(i.RepositoryId)).OrderByDescending(i => i.UpdateDate);
+        var result = (await RowsAsync(c, open.Where(i => i.AssigneeId == me).Take(take), ct)).Select(i => (i, "assigned")).ToList();
+        var review = open.Where(i => i.IsPull && i.AuthorId != me && i.AssigneeId == null && (i.Repository!.OwnerId == owner
+            || c.Db.OrganizationMembers.Any(m => m.OrganizationId == i.Repository.OwnerId && m.UserId == me && m.Access >= AccessLevel.Write)
+            || c.Db.Collaborators.Any(x => x.RepositoryId == i.RepositoryId && x.UserId == me && x.Access >= AccessLevel.Write)));
+        result.AddRange((await RowsAsync(c, review.Take(take), ct)).Select(i => (i, "review")));
+        result.AddRange((await RowsAsync(c, open.Where(i => i.IsPull && i.AuthorId == me && i.AssigneeId != me).Take(20), ct))
+            .Where(i => i.Checks is CommitState.Failure or CommitState.Error).Select(i => (i, "failed")));
+        return result.Take(take).ToList();
+    }
+
     private static async Task<IssueList> QueryAsync(GitContext c, Actor actor, IQueryable<Issue> all, IssueCriteria criteria, CancellationToken ct)
     {
         var query = all;
@@ -140,20 +165,38 @@ public static class Issues
 
         var total = await all.CountAsync(ct);
         var matching = await query.CountAsync(ct);
-        var rows = await query.Skip((criteria.Page - 1) * criteria.PageSize).Take(criteria.PageSize)
+        var items = await RowsAsync(c, query.Skip((criteria.Page - 1) * criteria.PageSize).Take(criteria.PageSize), ct);
+        return new IssueList(items, total, matching, open, closed);
+    }
+
+    /// <summary>The rows of a list; an open pull request comes with what the checks of its head say.</summary>
+    private static async Task<List<IssueRow>> RowsAsync(GitContext c, IQueryable<Issue> query, CancellationToken ct)
+    {
+        var rows = await query
             .Select(i => new
             {
                 i.Id, i.Number, i.Title, i.IsPull, i.IsClosed, IsMerged = i.Pull != null && i.Pull.IsMerged,
                 Author = i.Author == null ? null : i.Author.Owner!.Name,
                 Assignee = i.Assignee == null ? null : i.Assignee.Owner!.Name,
+                AuthorDisplay = i.Author == null ? null : i.Author.DisplayName, AssigneeDisplay = i.Assignee == null ? null : i.Assignee.DisplayName,
+                i.RepositoryId, i.ClosedDate, Head = i.Pull == null ? null : i.Pull.HeadCommit, HeadBranch = i.Pull == null ? null : i.Pull.HeadBranch,
                 i.CreateDate, i.UpdateDate, i.CommentCount,
                 Labels = i.Labels.Select(l => new LabelView(l.Label!.Id, l.Label.Name, l.Label.Colour, l.Label.Description)).ToList(),
                 Owner = i.Repository!.Owner!.Name, Repo = i.Repository.Name,
             })
             .ToListAsync(ct);
-        var items = rows.Select(r => new IssueRow(r.Id, r.Number, r.Title, r.IsPull, r.IsClosed, r.IsMerged, r.Author, r.Assignee, r.CreateDate, r.UpdateDate,
-            r.CommentCount, r.Labels, $"/{r.Owner}/{r.Repo}", $"{r.Owner}/{r.Repo}")).ToList();
-        return new IssueList(items, total, matching, open, closed);
+        var states = new Dictionary<(long, string), CommitState>();
+        foreach (var repo in rows.Where(r => r.Head is not null && !r.IsClosed).GroupBy(r => r.RepositoryId))
+        {
+            foreach (var (commit, state) in await CommitStatuses.StatesAsync(c.Db, repo.Key, repo.Select(r => r.Head!), ct))
+            {
+                states[(repo.Key, commit)] = state;
+            }
+        }
+
+        return rows.Select(r => new IssueRow(r.Id, r.Number, r.Title, r.IsPull, r.IsClosed, r.IsMerged, r.Author, r.Assignee, r.CreateDate, r.UpdateDate,
+            r.CommentCount, r.Labels, $"/{r.Owner}/{r.Repo}", $"{r.Owner}/{r.Repo}", r.AuthorDisplay, r.AssigneeDisplay, r.ClosedDate, r.HeadBranch,
+            r.Head is not null && states.TryGetValue((r.RepositoryId, r.Head), out var state) ? state : null)).ToList();
     }
 
     /// <summary>One issue (or the conversation of a pull request) with its timeline; null when it is not there.</summary>
@@ -166,6 +209,7 @@ public static class Issues
                 Author = i.Author == null ? null : i.Author.Owner!.Name,
                 AuthorDisplay = i.Author == null ? null : i.Author.DisplayName,
                 Assignee = i.Assignee == null ? null : i.Assignee.Owner!.Name,
+                AssigneeDisplay = i.Assignee == null ? null : i.Assignee.DisplayName,
                 Labels = i.Labels.Select(l => new LabelView(l.Label!.Id, l.Label.Name, l.Label.Colour, l.Label.Description)).ToList(),
             })
             .FirstOrDefaultAsync(ct);
@@ -179,7 +223,7 @@ public static class Issues
         var view = new IssueView(i.Id, i.Number, i.Title, i.Body, MarkdownRenderer.ToHtml(i.Body), i.IsPull, i.IsClosed, i.ClosedDate, i.AuthorId, issue.Author,
             issue.AuthorDisplay, i.AssigneeId, issue.Assignee, i.CreateDate, i.UpdateDate, issue.Labels.OrderBy(l => l.Name).ToList(),
             CanEdit: !repo.IsArchived && (isAuthor || repo.CanWrite), CanManage: repo.CanWrite, CanComment: CanOpen(repo, actor),
-            CanChangeState: !repo.IsArchived && (isAuthor || repo.CanWrite));
+            CanChangeState: !repo.IsArchived && (isAuthor || repo.CanWrite), AssigneeDisplay: issue.AssigneeDisplay);
         var comments = await c.Db.IssueComments.AsNoTracking().Where(x => x.IssueId == i.Id).OrderBy(x => x.CreateDate).ThenBy(x => x.Id)
             .Select(x => new { x.Id, x.Kind, x.Body, x.Detail, x.AuthorId, Author = x.Author == null ? null : x.Author.Owner!.Name, Display = x.Author == null ? null : x.Author.DisplayName, x.CreateDate, x.UpdateDate })
             .ToListAsync(ct);

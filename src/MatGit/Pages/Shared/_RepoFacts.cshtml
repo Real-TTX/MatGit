@@ -1,0 +1,31 @@
+@model (RepoRow Repo, RepoGlance Glance, bool Size)
+@* the numbers of a repository in one line: its main language, open issues and pull requests, stars, size; what is zero stays out *@
+@{
+    var r = Model.Repo;
+}
+<div class="mg-row__meta">
+    @if (Model.Glance.Language is { } language)
+    {
+        <span class="mg-fact"><span class="mat-dot" data-colour="@language.Colour" aria-hidden="true"></span>@language.Name</span>
+    }
+    else if (r.IsEmpty)
+    {
+        <span>@L["Repos.NoCode"]</span>
+    }
+    @if (r.OpenIssues > 0)
+    {
+        <span class="mg-fact" data-tip="@L["Issues.Title"]">@Ui.Icon("issue")<span class="mat-sr-only">@L["Issues.Title"]</span>@r.OpenIssues</span>
+    }
+    @if (r.OpenPulls > 0)
+    {
+        <span class="mg-fact" data-tip="@L["Pulls.Title"]">@Ui.Icon("pull")<span class="mat-sr-only">@L["Pulls.Title"]</span>@r.OpenPulls</span>
+    }
+    @if (r.Stars > 0)
+    {
+        <span class="mg-fact" data-tip="@L["Repos.Stars"]">@Ui.Icon("star")<span class="mat-sr-only">@L["Repos.Stars"]</span>@r.Stars</span>
+    }
+    @if (Model.Size && r.Size > 0)
+    {
+        <span class="mg-fact mat-hide-sm">@Ui.Bytes(r.Size)</span>
+    }
+</div>

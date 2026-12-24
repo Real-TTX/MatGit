@@ -21,32 +21,28 @@
     }
     else
     {
-        <mg-table caption="@L["Sources.Title"]">
-            <thead>
-                <tr>
-                    <th scope="col">@L["Common.Name"]</th>
-                    <th scope="col">@L["Sources.Contexts"]</th>
-                    <th scope="col" class="mat-hide-md">@L["Tokens.LastUsed"]</th>
-                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var s in Model.Items)
-                {
-                    <tr>
-                        <td data-label="@L["Common.Name"]"><a class="mg-name" href="@r.Url/settings/checks/edit?id=@s.Id">@Ui.Icon("server")<span>@s.Name</span></a><small class="mg-block-line mat-mono mg-muted">@s.SecretPrefix…</small></td>
-                        <td data-label="@L["Sources.Contexts"]">
+        <ul class="mat-itemlist mat-itemlist--inset mg-rows" aria-label="@L["Sources.Title"]">
+            @foreach (var s in Model.Items)
+            {
+                <li class="mg-row">
+                    <span class="mat-item__tile mg-row__lead" aria-hidden="true">@Ui.Icon("server")</span>
+                    <div class="mg-row__main">
+                        <div class="mg-row__title">
+                            <a class="mg-row__link" href="@r.Url/settings/checks/edit?id=@s.Id">@s.Name</a>
                             @foreach (var name in s.Contexts)
                             {
                                 <span class="mat-pill mat-pill--plain mat-mono">@name</span>
                             }
-                        </td>
-                        <td data-label="@L["Tokens.LastUsed"]" class="mat-mono mat-hide-md">@(s.LastUsed is null ? L["Common.Never"].Value : Dates.Stamp(s.LastUsed, Model.Zone))</td>
-                        <td class="mat-table__cell-actions"><div class="mat-table__actions"><a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/settings/checks/edit?id=@s.Id" aria-label="@L["Common.OpenNamed", s.Name]" data-tip="@L["Common.Open"]">@Ui.Icon("chevron-right")</a></div></td>
-                    </tr>
-                }
-            </tbody>
-        </mg-table>
+                        </div>
+                        <div class="mg-row__meta">
+                            <span class="mat-mono">@s.SecretPrefix…</span>
+                            <span>@L["Tokens.LastUsed"]: @(s.LastUsed is null ? L["Common.Never"].Value : Dates.Stamp(s.LastUsed, Model.Zone))</span>
+                        </div>
+                    </div>
+                    <span class="mg-row__end mg-row__chevron" aria-hidden="true">@Ui.Icon("chevron-right")</span>
+                </li>
+            }
+        </ul>
     }
 
     @if (Model.CanAdd)

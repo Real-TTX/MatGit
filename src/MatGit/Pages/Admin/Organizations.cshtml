@@ -15,34 +15,24 @@
     }
     else
     {
-        <mg-table caption="@L["Orgs.Title"]">
-            <thead>
-                <tr>
-                    <th scope="col">@L["Common.Name"]</th>
-                    <th scope="col" class="mat-num">@L["Repos.Title"]</th>
-                    <th scope="col" class="mat-num mat-hide-sm">@L["Members.Title"]</th>
-                    <th scope="col" class="mat-hide-sm">@L["Explore.Joined"]</th>
-                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var (o, _, members) in Model.Items)
-                {
-                    <tr>
-                        <td data-label="@L["Common.Name"]"><a class="mg-person" href="/Organizations/Edit?id=@o.Id"><span class="mat-avatar mat-avatar--sm" aria-hidden="true">@Ui.Initials(o.DisplayName)</span><span><strong>@o.DisplayName</strong> <small class="mg-muted">@o.Name</small></span></a></td>
-                        <td data-label="@L["Repos.Title"]" class="mat-num mat-mono">@o.Repositories</td>
-                        <td data-label="@L["Members.Title"]" class="mat-num mat-mono mat-hide-sm">@members</td>
-                        <td data-label="@L["Explore.Joined"]" class="mat-hide-sm">@Dates.Stamp(o.Created, Model.Zone)</td>
-                        <td class="mat-table__cell-actions">
-                            <div class="mat-table__actions">
-                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/Organizations/Edit?id=@o.Id" aria-label="@L["Common.EditNamed", o.Name]" data-tip="@L["Common.Edit"]">@Ui.Icon("edit")</a>
-                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/@o.Name" aria-label="@L["Common.OpenNamed", o.Name]" data-tip="@L["Common.Open"]">@Ui.Icon("chevron-right")</a>
-                            </div>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </mg-table>
+        <ul class="mat-itemlist mat-itemlist--inset mg-rows" aria-label="@L["Orgs.Title"]">
+            @foreach (var (o, _, members) in Model.Items)
+            {
+                <li class="mg-row">
+                    <span class="mg-row__lead">@Ui.Avatar(o.DisplayName, "")</span>
+                    <div class="mg-row__main">
+                        <div class="mg-row__title"><a class="mg-row__link" href="/Organizations/Edit?id=@o.Id">@o.DisplayName</a></div>
+                        <div class="mg-row__meta">
+                            <span>@o.Name</span>
+                            <span class="mg-fact" data-tip="@L["Repos.Title"]">@Ui.Icon("repo")<span class="mat-sr-only">@L["Repos.Title"]</span>@o.Repositories</span>
+                            <span class="mg-fact" data-tip="@L["Members.Title"]">@Ui.Icon("users")<span class="mat-sr-only">@L["Members.Title"]</span>@members</span>
+                            <span class="mg-row__hide">@L["Explore.JoinedOn", Dates.Stamp(o.Created, Model.Zone)[..10]]</span>
+                        </div>
+                    </div>
+                    <span class="mg-row__end mg-row__actions"><a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/@o.Name" aria-label="@L["Common.OpenNamed", o.Name]" data-tip="@L["Common.Open"]">@Ui.Icon("external")</a></span>
+                </li>
+            }
+        </ul>
     }
     <div class="mat-actions">
         <a class="mat-btn mat-btn--primary" href="/Organizations/Edit">@Ui.Icon("plus")<span>@L["Orgs.New"]</span></a>

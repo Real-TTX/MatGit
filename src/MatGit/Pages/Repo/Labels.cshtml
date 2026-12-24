@@ -20,44 +20,27 @@
     }
     else
     {
-        <mg-table caption="@L["Labels.Title"]">
-            <thead>
-                <tr>
-                    <th scope="col">@L["Common.Name"]</th>
-                    <th scope="col" class="mat-hide-sm">@L["Common.Description"]</th>
-                    <th scope="col" class="mat-num">@L["Labels.OpenIssues"]</th>
-                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var l in Model.Items)
-                {
-                    <tr>
-                        <td data-label="@L["Common.Name"]">
-                            @if (r.CanWrite)
-                            {
-                                <a class="mat-tag" data-colour="@l.Colour" href="@r.Url/labels/edit?id=@l.Id">@l.Name</a>
-                            }
-                            else
-                            {
-                                <span class="mat-tag" data-colour="@l.Colour">@l.Name</span>
-                            }
-                        </td>
-                        <td data-label="@L["Common.Description"]" class="mat-hide-sm mg-muted">@l.Description</td>
-                        <td data-label="@L["Labels.OpenIssues"]" class="mat-num mat-mono"><a href="@r.Url/issues?label=@l.Id">@l.OpenIssues</a></td>
-                        <td class="mat-table__cell-actions">
-                            <div class="mat-table__actions">
-                                @if (r.CanWrite)
-                                {
-                                    <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/labels/edit?id=@l.Id" aria-label="@L["Common.EditNamed", l.Name]" data-tip="@L["Common.Edit"]">@Ui.Icon("edit")</a>
-                                }
-                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/issues?label=@l.Id&state=all" aria-label="@L["Labels.ShowIssues", l.Name]" data-tip="@L["Issues.Title"]">@Ui.Icon("chevron-right")</a>
-                            </div>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </mg-table>
+        <ul class="mat-itemlist mat-itemlist--inset mg-rows" aria-label="@L["Labels.Title"]">
+            @foreach (var l in Model.Items)
+            {
+                <li class="mg-row">
+                    <div class="mg-row__main">
+                        <div class="mg-row__title"><a class="mg-row__link" href="@r.Url/issues?label=@l.Id&state=all" aria-label="@L["Labels.ShowIssues", l.Name]"><span class="mat-tag" data-colour="@l.Colour">@l.Name</span></a></div>
+                        @if (!string.IsNullOrEmpty(l.Description))
+                        {
+                            <p class="mg-row__text">@l.Description</p>
+                        }
+                    </div>
+                    <div class="mg-row__end">
+                        <span class="mg-row__count" data-tip="@L["Labels.OpenIssues"]">@Ui.Icon("issue")<span class="mat-sr-only">@L["Labels.OpenIssues"]</span>@l.OpenIssues</span>
+                        @if (r.CanWrite)
+                        {
+                            <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/labels/edit?id=@l.Id" aria-label="@L["Common.EditNamed", l.Name]" data-tip="@L["Common.Edit"]">@Ui.Icon("edit")</a>
+                        }
+                    </div>
+                </li>
+            }
+        </ul>
     }
 
     @if (r.CanWrite)

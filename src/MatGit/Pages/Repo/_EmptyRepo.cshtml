@@ -1,0 +1,34 @@
+@model MatGit.Pages.Repo.CodeModel
+@* A repository without a commit: three ways to the first one – a file made here, a new project, an existing repository – with the commands to copy. *@
+@{
+    var r = Model.Repo;
+}
+<section class="mat-card mg-first" aria-labelledby="empty-title">
+    <div class="mg-first__head">
+        <span class="mat-empty__icon">@Ui.Icon("rocket")</span>
+        <h2 id="empty-title">@L["Code.Empty.Title"]</h2>
+        <p class="mg-muted">@L["Code.Empty.Text"]</p>
+        @if (r.CanWrite)
+        {
+            <a class="mat-btn mat-btn--primary" href="@r.Url/new/@GitNames.UrlPath(r.DefaultBranch)">@Ui.Icon("file-new")<span>@L["Files.New"]</span></a>
+        }
+    </div>
+    <div class="mg-first__address"><partial name="_Commands" model="Model.CloneCommands" /></div>
+    <div class="mg-first__ways">
+        <div>
+            <h3 class="mg-h3">@L["Code.Empty.New"]</h3>
+            <pre class="mg-pre">git init -b @r.DefaultBranch
+git add .
+git commit -m "First commit"
+git remote add origin @Model.CloneUrl
+git push -u origin @r.DefaultBranch</pre>
+        </div>
+        <div>
+            <h3 class="mg-h3">@L["Code.Empty.Existing"]</h3>
+            <pre class="mg-pre">git remote add origin @Model.CloneUrl
+git push -u origin --all
+git push origin --tags</pre>
+        </div>
+    </div>
+    <p class="mg-first__foot mg-muted">@L["Code.Empty.Token"] <a href="/Account/Tokens">@L["Tokens.Title"]</a>@if (Model.SshCloneUrl is not null) { <text> · @L["Code.Empty.Ssh"] <a href="/Account/Keys">@L["Keys.Title"]</a></text> }</p>
+</section>

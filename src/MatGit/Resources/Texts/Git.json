@@ -203,5 +203,16 @@
   "Diff.NoChanges": { "en": "No changes of the content.", "de": "Keine Änderung des Inhalts." },
   "Diff.Lines": { "en": "Changes of {0}", "de": "Änderungen von {0}" },
   "Code.CommitOne": { "en": "1 commit", "de": "1 Commit" },
-  "Diff.SummaryOne": { "en": "1 file changed", "de": "1 Datei geändert" }
+  "Diff.SummaryOne": { "en": "1 file changed", "de": "1 Datei geändert" },
+  "Languages.Title": { "en": "Languages", "de": "Sprachen" },
+  "Languages.Other": { "en": "Other", "de": "Andere" },
+  "Code.Clone": { "en": "Clone", "de": "Klonen" },
+  "Code.Clone.Title": { "en": "Clone {0}", "de": "{0} klonen" },
+  "Code.Clone.Token": { "en": "Git asks for your user name and an access token.", "de": "Git fragt nach deinem Benutzernamen und einem Zugriffstoken." },
+  "Repos.StarredTip": { "en": "Remove your star", "de": "Deinen Stern entfernen" },
+  "Repos.NoCode": { "en": "No code yet", "de": "Noch kein Code" },
+  "Code.UpFolder": { "en": "Up one folder", "de": "Eine Ebene höher" },
+  "Diff.FileList": { "en": "Changed files", "de": "Geänderte Dateien" },
+  "Branches.AheadBehind": { "en": "{0} ahead, {1} behind {2}", "de": "{0} voraus, {1} hinter {2}" },
+  "Code.More": { "en": "More", "de": "Mehr" }
 }

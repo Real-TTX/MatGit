@@ -12,7 +12,7 @@
 
 <partial name="Repo/_RepoHead" model="Model" />
 
-<partial name="Repo/_IssueTitle" model="@((i, false, false))" />
+<partial name="Repo/_IssueTitle" model="@((i, false, $"{r.Url}/issues/{i.Number}"))" />
 
 <div class="mat-cols">
     <div class="mat-col-12 mat-col-lg-9">
@@ -21,6 +21,6 @@
         <partial name="Repo/_CommentForm" model="@((r, i, $"{r.Url}/issues/{i.Number}"))" />
     </div>
     <div class="mat-col-12 mat-col-lg-3">
-        <partial name="Repo/_IssueSide" model="@((r, i, $"{r.Url}/issues/{i.Number}/edit"))" />
+        <partial name="Repo/_IssueSide" model="@((r, i))" />
     </div>
 </div>

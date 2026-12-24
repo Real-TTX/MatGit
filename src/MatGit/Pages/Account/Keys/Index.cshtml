@@ -15,29 +15,26 @@
     }
     else
     {
-        <mg-table caption="@L["Keys.Title"]">
-            <thead>
-                <tr>
-                    <th scope="col">@L["Common.Name"]</th>
-                    <th scope="col" class="mat-hide-sm">@L["Keys.Type"]</th>
-                    <th scope="col">@L["Tokens.Scope"]</th>
-                    <th scope="col" class="mat-hide-md">@L["Tokens.LastUsed"]</th>
-                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var k in Model.Items)
-                {
-                    <tr>
-                        <td data-label="@L["Common.Name"]" class="mg-lines"><a class="mg-name" href="/Account/Keys/Edit?id=@k.Id">@Ui.Icon("key")<span>@k.Name</span></a><small class="mg-block-line mg-digest mg-muted">@k.Fingerprint</small></td>
-                        <td data-label="@L["Keys.Type"]" class="mat-mono mat-hide-sm">@k.Kind @k.Bits</td>
-                        <td data-label="@L["Tokens.Scope"]"><span class="mat-pill @(k.Scope == TokenScope.Write ? "mat-pill--accent" : "mat-pill--plain")">@L["Tokens.Scope." + k.Scope]</span></td>
-                        <td data-label="@L["Tokens.LastUsed"]" class="mat-mono mat-hide-md">@(k.LastUsed is null ? L["Common.Never"].Value : Dates.Stamp(k.LastUsed, Model.Zone))</td>
-                        <td class="mat-table__cell-actions"><div class="mat-table__actions"><a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/Account/Keys/Edit?id=@k.Id" aria-label="@L["Common.OpenNamed", k.Name]" data-tip="@L["Common.Open"]">@Ui.Icon("chevron-right")</a></div></td>
-                    </tr>
-                }
-            </tbody>
-        </mg-table>
+        <ul class="mat-itemlist mat-itemlist--inset mg-rows" aria-label="@L["Keys.Title"]">
+            @foreach (var k in Model.Items)
+            {
+                <li class="mg-row">
+                    <span class="mat-item__tile mg-row__lead" aria-hidden="true">@Ui.Icon("key")</span>
+                    <div class="mg-row__main">
+                        <div class="mg-row__title">
+                            <a class="mg-row__link" href="/Account/Keys/Edit?id=@k.Id">@k.Name</a>
+                            <span class="mat-pill @(k.Scope == TokenScope.Write ? "mat-pill--accent" : "mat-pill--plain")">@L["Tokens.Scope." + k.Scope]</span>
+                        </div>
+                        <div class="mg-row__meta">
+                            <span class="mg-digest">@k.Fingerprint</span>
+                            <span class="mat-mono mg-row__hide">@k.Kind @k.Bits</span>
+                            <span>@L["Tokens.LastUsed"]: @(k.LastUsed is null ? L["Common.Never"].Value : Dates.Stamp(k.LastUsed, Model.Zone))</span>
+                        </div>
+                    </div>
+                    <span class="mg-row__end mg-row__chevron" aria-hidden="true">@Ui.Icon("chevron-right")</span>
+                </li>
+            }
+        </ul>
     }
     <div class="mat-actions">
         <a class="mat-btn mat-btn--primary" href="/Account/Keys/Edit">@Ui.Icon("plus")<span>@L["Keys.New"]</span></a>

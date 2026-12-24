@@ -1,27 +1,6 @@
-using System.Net;
 using Microsoft.AspNetCore.Razor.TagHelpers;
 
 namespace MatGit.Controls;
-
-/// <summary>
-/// The one code base of a table (TABLE-01 .. TABLE-04): <c>&lt;mg-table caption="Notes"&gt;&lt;thead&gt;...&lt;/thead&gt;&lt;tbody&gt;...&lt;/tbody&gt;&lt;/mg-table&gt;</c>.
-/// It draws the wrapper that scrolls sideways and the caption that screen readers read; every <c>td</c> carries <c>data-label</c> (on a phone a row becomes a card).
-/// </summary>
-[HtmlTargetElement("mg-table")]
-public sealed class TableTagHelper : TagHelper
-{
-    [HtmlAttributeName("caption")] public string Caption { get; set; } = string.Empty;
-
-    [HtmlAttributeName("zebra")] public bool Zebra { get; set; }
-
-    public override void Process(TagHelperContext context, TagHelperOutput output)
-    {
-        output.TagName = "div";
-        output.Attributes.SetAttribute("class", "mat-table-wrap");
-        output.PreContent.SetHtmlContent($"<table class=\"mat-table{(Zebra ? " mat-table--zebra" : string.Empty)}\"><caption class=\"mat-sr-only\">{WebUtility.HtmlEncode(Caption)}</caption>");
-        output.PostContent.SetHtmlContent("</table>");
-    }
-}
 
 /// <summary>
 /// The one code base of a tab bar whose tabs are pages that belong together: <c>&lt;mg-tabs label="Account"&gt;&lt;mg-tab href="/Account" active&gt;Profile&lt;/mg-tab&gt;&lt;/mg-tabs&gt;</c>.

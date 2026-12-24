@@ -17,38 +17,27 @@
     }
     else
     {
-        <mg-table caption="@Model.Caption">
-            <thead>
-                <tr>
-                    <th scope="col">@L["Members.Person"]</th>
-                    <th scope="col">@L["Access.Level"]</th>
-                    <th scope="col" class="mat-hide-sm">@L["Members.Since"]</th>
-                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var m in Model.Items)
-                {
-                    <tr>
-                        <td data-label="@L["Members.Person"]">
-                            <a class="mg-person" href="/@m.UserName"><span class="mat-avatar mat-avatar--sm" aria-hidden="true">@Ui.Initials(m.DisplayName)</span><span><strong>@m.DisplayName</strong> <small class="mg-muted">@m.UserName</small></span></a>
-                        </td>
-                        <td data-label="@L["Access.Level"]"><span class="mat-pill @Tone(m.Access)">@L[LevelKey(m.Access)]</span></td>
-                        <td data-label="@L["Members.Since"]" class="mat-hide-sm">@Dates.Stamp(m.Since, null)</td>
-                        <td class="mat-table__cell-actions">
-                            @if (Model.CanRemove && Model.RemoveAction is not null)
-                            {
-                                <div class="mat-table__actions">
-                                    <form method="post" asp-antiforgery="true" action="@Model.RemoveAction" data-confirm="@L["Members.RemoveConfirm", m.DisplayName]" data-confirm-ok="@L["Members.Remove"]">
-                                        <input type="hidden" name="userId" value="@m.UserId" />
-                                        <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm mg-danger" aria-label="@L["Members.RemoveNamed", m.DisplayName]" data-tip="@L["Members.Remove"]">@Ui.Icon("trash")</button>
-                                    </form>
-                                </div>
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </mg-table>
+        <ul class="mat-itemlist mat-itemlist--inset mg-rows" aria-label="@Model.Caption">
+            @foreach (var m in Model.Items)
+            {
+                <li class="mg-row">
+                    <span class="mg-row__lead">@Ui.Avatar(m.DisplayName, "")</span>
+                    <div class="mg-row__main">
+                        <div class="mg-row__title">
+                            <a class="mg-row__link" href="/@m.UserName">@m.DisplayName</a>
+                            <span class="mat-pill @Tone(m.Access)">@L[LevelKey(m.Access)]</span>
+                        </div>
+                        <div class="mg-row__meta"><span>@m.UserName</span><span>@L["Members.Since"]: @Dates.Stamp(m.Since, null)[..10]</span></div>
+                    </div>
+                    @if (Model.CanRemove && Model.RemoveAction is not null)
+                    {
+                        <form class="mg-row__end" method="post" asp-antiforgery="true" action="@Model.RemoveAction" data-confirm="@L["Members.RemoveConfirm", m.DisplayName]" data-confirm-ok="@L["Members.Remove"]">
+                            <input type="hidden" name="userId" value="@m.UserId" />
+                            <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm mg-danger" aria-label="@L["Members.RemoveNamed", m.DisplayName]" data-tip="@L["Members.Remove"]">@Ui.Icon("trash")</button>
+                        </form>
+                    }
+                </li>
+            }
+        </ul>
     }
 </section>

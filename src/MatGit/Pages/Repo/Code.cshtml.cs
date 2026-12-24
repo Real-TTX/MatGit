@@ -24,34 +24,17 @@ public sealed class CodeModel(IMemoryCache cache) : RepoPageModel
 
     public FileView? Blob { get; private set; }
 
-    public bool Starred { get; private set; }
+    /// <summary>What the checks of the last commit of the folder say (null: none reported).</summary>
+    public Data.CommitState? State { get; private set; }
+
+    /// <summary>The languages of the whole repository at this commit (the panel About, only at the root).</summary>
+    public IReadOnlyList<LanguageShare> Languages { get; private set; } = [];
 
     public RefDialogModel? Refs { get; private set; }
-
-    public string CloneUrl => $"{BaseUrl.TrimEnd('/')}{Repo.Url}.git";
-
-    /// <summary>The clone address over SSH (<c>ssh://git@host:7022/owner/repo.git</c>), or null while git over SSH does not run.</summary>
-    public string? SshCloneUrl => Git.Ssh is null ? null : Git.SshUrlOf(Repo.FullName);
-
-    /// <summary>The clone addresses to copy: HTTPS, and SSH when it runs.</summary>
-    public List<(string Label, string Command)> CloneCommands
-    {
-        get
-        {
-            var list = new List<(string, string)> { (Localization.Text.T("Code.CloneHttps"), CloneUrl) };
-            if (SshCloneUrl is not null)
-            {
-                list.Add((Localization.Text.T("Code.CloneSsh"), SshCloneUrl));
-            }
-
-            return list;
-        }
-    }
 
     public async Task<IActionResult> OnGetAsync()
     {
         var ct = HttpContext.RequestAborted;
-        Starred = await Repositories.IsStarredAsync(Git, Actor, Repo.Id, ct);
         if (Repo.IsEmpty)
         {
             return Page();
@@ -80,6 +63,16 @@ public sealed class CodeModel(IMemoryCache cache) : RepoPageModel
             {
                 return NotFound();
             }
+
+            if (Folder.LastCommit is { } last && (await CommitStatuses.StatesAsync(Db, Repo.Id, [last.Id], ct)).TryGetValue(last.Id, out var state))
+            {
+                State = state;
+            }
+
+            if (At.Path.Length == 0)
+            {
+                Languages = await RepoGlances.LanguagesAsync(Git.PathOf(Repo.Id), cache, Repo.Id, At.Commit, ct);
+            }
         }
         else
         {
@@ -89,7 +82,7 @@ public sealed class CodeModel(IMemoryCache cache) : RepoPageModel
         return Page();
     }
 
-    public async Task<IActionResult> OnPostStarAsync(bool on)
+    public async Task<IActionResult> OnPostStarAsync(bool on, string? returnUrl)
     {
         if (!SignedIn)
         {
@@ -98,7 +91,7 @@ public sealed class CodeModel(IMemoryCache cache) : RepoPageModel
 
         await Repositories.StarAsync(Git, Actor, Repo.Id, on, HttpContext.RequestAborted);
         Flash(Text.T(on ? "Repos.Starred" : "Repos.Unstarred", Repo.FullName));
-        return LocalRedirect(Repo.Url);
+        return Back(returnUrl, Repo.Url);
     }
 
     /// <summary>The folders of the path, each with its address (the path above the list).</summary>

@@ -11,7 +11,7 @@
   "Errors.TooMany.Title": { "en": "Too many attempts", "de": "Zu viele Versuche" },
   "Errors.TooMany.Text": { "en": "Wait a minute, then try again.", "de": "Warte eine Minute und versuch es dann noch einmal." },
   "Landing.Description": { "en": "MatGit: a Git server of your own with repositories, issues, pull requests and organizations.", "de": "MatGit: ein eigener Git-Server mit Repositories, Issues, Pull Requests und Organisationen." },
-  "Landing.Lead": { "en": "Your code on your own server: repositories with their history, issues and pull requests, for you and your teams.", "de": "Dein Code auf deinem eigenen Server: Repositories mit ihrer Geschichte, Issues und Pull Requests, für dich und deine Teams." },
+  "Landing.Lead": { "en": "Repositories with their history, issues and pull requests, for you and your teams.", "de": "Repositories mit ihrer Geschichte, Issues und Pull Requests, für dich und deine Teams." },
   "Landing.Register": { "en": "Create an account", "de": "Konto anlegen" },
   "Landing.Features": { "en": "What MatGit does", "de": "Was MatGit kann" },
   "Landing.Repos.Title": { "en": "Repositories", "de": "Repositories" },
@@ -21,5 +21,6 @@
   "Landing.Issues.Title": { "en": "Issues", "de": "Issues" },
   "Landing.Issues.Text": { "en": "Bugs and tasks with labels, an assignee and a conversation in Markdown; mails when something happens.", "de": "Fehler und Aufgaben mit Labels, Zuständigen und einer Unterhaltung in Markdown; Mails, wenn etwas passiert." },
   "Landing.Teams.Title": { "en": "Teams", "de": "Teams" },
-  "Landing.Teams.Text": { "en": "Organizations with members, collaborators per repository, public and private repositories, sign-in through MatIdentity.", "de": "Organisationen mit Mitgliedern, Mitarbeitende pro Repository, öffentliche und private Repositories, Anmeldung über MatIdentity." }
+  "Landing.Teams.Text": { "en": "Organizations with members, collaborators per repository, public and private repositories, sign-in through MatIdentity.", "de": "Organisationen mit Mitgliedern, Mitarbeitende pro Repository, öffentliche und private Repositories, Anmeldung über MatIdentity." },
+  "Landing.Headline": { "en": "Your code, on your own server.", "de": "Dein Code, auf deinem eigenen Server." }
 }

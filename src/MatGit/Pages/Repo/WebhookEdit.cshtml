@@ -73,36 +73,31 @@
         }
         else
         {
-            <mg-table caption="@L["Webhooks.Deliveries"]">
-                <thead>
-                    <tr>
-                        <th scope="col">@L["Webhooks.Event"]</th>
-                        <th scope="col">@L["Webhooks.Result"]</th>
-                        <th scope="col" class="mat-num mat-hide-sm">@L["Webhooks.Duration"]</th>
-                        <th scope="col" class="mat-hide-sm">@L["Webhooks.Time"]</th>
-                        <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach (var d in Model.Deliveries)
-                    {
-                        var what = d.Action is null ? d.Event : $"{d.Event} · {d.Action}";
-                        <tr>
-                            <td data-label="@L["Webhooks.Event"]">
-                                <a class="mat-mono" href="@r.Url/settings/hooks/delivery?id=@d.Id">@what</a>
+            <ul class="mat-itemlist mat-itemlist--inset mg-rows" aria-label="@L["Webhooks.Deliveries"]">
+                @foreach (var d in Model.Deliveries)
+                {
+                    var what = d.Action is null ? d.Event : $"{d.Event} · {d.Action}";
+                    <li class="mg-row">
+                        <div class="mg-row__main">
+                            <div class="mg-row__title">
+                                <a class="mg-row__link mat-mono" href="@r.Url/settings/hooks/delivery?id=@d.Id">@what</a>
                                 @if (d.IsTest)
                                 {
                                     <span class="mat-pill mat-pill--info">@L["Webhooks.TestPill"]</span>
                                 }
-                            </td>
-                            <td data-label="@L["Webhooks.Result"]"><partial name="Repo/_DeliveryState" model="@(((DeliveryState?)d.State, d.StatusCode))" /></td>
-                            <td data-label="@L["Webhooks.Duration"]" class="mat-num mat-mono mat-hide-sm">@(d.DurationMs is { } ms ? L["Webhooks.Ms", ms].Value : "–")</td>
-                            <td data-label="@L["Webhooks.Time"]" class="mat-mono mat-hide-sm">@Dates.Stamp(d.Delivered ?? d.Created, Model.Zone)</td>
-                            <td class="mat-table__cell-actions"><div class="mat-table__actions"><a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/settings/hooks/delivery?id=@d.Id" aria-label="@L["Common.OpenNamed", what]" data-tip="@L["Common.Open"]">@Ui.Icon("chevron-right")</a></div></td>
-                        </tr>
-                    }
-                </tbody>
-            </mg-table>
+                            </div>
+                            <div class="mg-row__meta">
+                                <time datetime="@((d.Delivered ?? d.Created).ToString("o"))">@Dates.Stamp(d.Delivered ?? d.Created, Model.Zone)</time>
+                                @if (d.DurationMs is { } ms)
+                                {
+                                    <span>@L["Webhooks.Ms", ms]</span>
+                                }
+                            </div>
+                        </div>
+                        <span class="mg-row__end"><partial name="Repo/_DeliveryState" model="@(((DeliveryState?)d.State, d.StatusCode))" /></span>
+                    </li>
+                }
+            </ul>
         }
     </section>
 }

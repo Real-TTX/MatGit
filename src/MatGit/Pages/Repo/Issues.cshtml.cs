@@ -33,6 +33,7 @@ public sealed class IssuesModel : RepoPageModel
     {
         var search = ListQuery.Text(Request, "q");
         var state = ListQuery.Text(Request, "state") is "closed" or "all" ? ListQuery.Text(Request, "state")! : "open";
+        State = state;
         long? label = long.TryParse(ListQuery.Text(Request, "label"), NumberStyles.None, CultureInfo.InvariantCulture, out var l) ? l : null;
         var assignee = ListQuery.Text(Request, "assignee") is "me" or "none" ? ListQuery.Text(Request, "assignee") : null;
         var author = ListQuery.Text(Request, "author") is "me" ? "me" : null;
@@ -78,6 +79,16 @@ public sealed class IssuesModel : RepoPageModel
         };
         Pager = new PagerModel { Page = page, PageSize = PageSize, Total = List.Matching, Url = Toolbar.UrlWithPage };
         return Page();
+    }
+
+    /// <summary>open, closed or all: the state the list shows.</summary>
+    public string State { get; private set; } = "open";
+
+    /// <summary>The same list with another state, on its first page.</summary>
+    public string StateUrl(string state)
+    {
+        var url = Toolbar.UrlWithout("state");
+        return state == "open" ? url : $"{url}{(url.Contains('?') ? '&' : '?')}state={state}";
     }
 
     public bool CanOpen => Issues.CanOpen(Repo, Actor);

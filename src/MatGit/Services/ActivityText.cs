@@ -68,4 +68,74 @@ public static class ActivityText
                 return ("activity", $"{who}: {a.Action} {target}".Trim());
         }
     }
+
+    /// <summary>An entry inside a block that names the person and the repository already: "Pushed 3 commits to main", "Opened #12: Login fails". Tone: ok, info, error or empty.</summary>
+    public static (string Icon, string Tone, string Text) Short(ActivityRow a)
+    {
+        var target = a.Target ?? string.Empty;
+        var detail = a.Detail ?? string.Empty;
+        var number = target.Contains('#', StringComparison.Ordinal) ? target[target.IndexOf('#', StringComparison.Ordinal)..] : target;
+        switch (a.Action)
+        {
+            case "push":
+                var parts = detail.Split('|');
+                var name = parts[0];
+                var what = parts.ElementAtOrDefault(1) ?? string.Empty;
+                return what switch
+                {
+                    "branch.created" => ("branch", string.Empty, Text.T("Feed.Short.BranchCreated", name)),
+                    "branch.deleted" => ("trash", string.Empty, Text.T("Feed.Short.BranchDeleted", name)),
+                    "tag.created" => ("tag", string.Empty, Text.T("Feed.Short.TagCreated", name)),
+                    "tag.deleted" => ("trash", string.Empty, Text.T("Feed.Short.TagDeleted", name)),
+                    "commits:1" => ("commit", string.Empty, Text.T("Feed.Short.PushedOne", name)),
+                    _ when what.StartsWith("commits:", StringComparison.Ordinal) => ("commit", string.Empty, Text.T("Feed.Short.Pushed", what["commits:".Length..], name)),
+                    _ => ("commit", string.Empty, Text.T("Feed.Short.PushedSome", name)),
+                };
+            case "create":
+                return ("repo", string.Empty, Text.T("Feed.Short.Created"));
+            case "import":
+                return ("download", string.Empty, Text.T("Feed.Short.Imported"));
+            case "fork":
+                return ("fork", string.Empty, Text.T("Feed.Short.Forked", detail));
+            case "rename":
+                return ("edit", string.Empty, Text.T("Feed.Short.Renamed", detail));
+            case "issue.open":
+                return ("issue", "ok", Text.T("Feed.Short.Opened", number, detail));
+            case "issue.close":
+                return ("issue-closed", string.Empty, Text.T("Feed.Short.Closed", number, detail));
+            case "issue.reopen":
+                return ("issue", "ok", Text.T("Feed.Short.Reopened", number, detail));
+            case "pull.open":
+                return ("pull", "ok", Text.T("Feed.Short.Opened", number, detail));
+            case "pull.merge":
+                return ("merge", "info", Text.T("Feed.Short.Merged", number, detail));
+            case "pull.close":
+                return ("pull-closed", string.Empty, Text.T("Feed.Short.Closed", number, detail));
+            case "comment":
+                return ("message-square", string.Empty, Text.T("Feed.Short.Commented", number));
+            case "branch.delete":
+                return ("trash", string.Empty, Text.T("Feed.Short.BranchDeleted", detail));
+            case "file.edit":
+                return ("edit", string.Empty, Text.T("Feed.Short.FileEdited", detail));
+            case "collaborator":
+                return ("users", string.Empty, Text.T("Feed.Short.Collaborator", detail));
+            case "settings":
+                return ("settings", string.Empty, Text.T("Feed.Short.Settings"));
+            case "branch.rule":
+                return ("shield", string.Empty, Text.T("Feed.Short.BranchRule", detail));
+            case "check.source":
+                return ("key", string.Empty, Text.T("Feed.Short.CheckSource", detail));
+            case "check.source.delete":
+                return ("trash", string.Empty, Text.T("Feed.Short.CheckSourceDeleted", detail));
+            case "delete":
+                return ("trash", string.Empty, Text.T("Feed.Short.Deleted", target));
+            case "org.create":
+                return ("users", string.Empty, Text.T("Feed.Short.OrgCreated", target));
+            case "org.member":
+                return ("users", string.Empty, Text.T("Feed.Short.OrgMember", detail, target));
+            default:
+                var key = "Activity.Action." + a.Action;
+                return ("activity", string.Empty, $"{(TextCatalog.Entries.ContainsKey(key) ? Text.T(key) : a.Action)} {target}".Trim());
+        }
+    }
 }

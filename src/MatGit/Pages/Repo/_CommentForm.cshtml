@@ -9,6 +9,8 @@
 }
 @if (i.CanComment)
 {
+    <div class="mg-timeline__item mg-timeline__item--form">
+    @Ui.Avatar(Me.DisplayName, "")
     <form class="mat-form mg-comment-form" method="post" asp-antiforgery="true" action="@Model.Action" novalidate>
         <div class="mat-card">
             <div class="mat-card__body mat-form">
@@ -23,6 +25,7 @@
             }
         </div>
     </form>
+    </div>
 }
 else if (!Me.IsAuthenticated)
 {

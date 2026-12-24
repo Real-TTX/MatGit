@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Html;
 
@@ -43,6 +44,47 @@ public static partial class Ui
         var letters = string.Concat(name.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(p => char.ToUpperInvariant(p[0])));
         return letters.Length == 0 ? "?" : letters;
     }
+
+    /// <summary>One of the eight hues (<c>mg-hue--0</c> .. <c>7</c> in app.css) a name always gets: people and repositories are told apart at a glance.</summary>
+    public static string Hue(string? name)
+    {
+        var hash = 2166136261u;
+        foreach (var ch in (name ?? string.Empty).ToLowerInvariant())
+        {
+            hash = (hash ^ ch) * 16777619u;
+        }
+
+        return "mg-hue--" + ((hash >> 8) % 8).ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>The avatar of a person or an organization: the initials in the hue of the name. Size <c>sm</c>, <c>lg</c>, <c>xl</c> or empty; <paramref name="tip"/> names them on hover.</summary>
+    public static IHtmlContent Avatar(string? name, string size = "sm", string? tip = null)
+    {
+        var text = string.IsNullOrWhiteSpace(name) ? "?" : name;
+        var cls = "mat-avatar" + (size.Length > 0 ? " mat-avatar--" + size : string.Empty) + " mg-avatar " + Hue(text);
+        var title = tip is null ? string.Empty : $" data-tip=\"{WebUtility.HtmlEncode(tip)}\"";
+        return new HtmlString($"<span class=\"{cls}\"{title} aria-hidden=\"true\">{WebUtility.HtmlEncode(Initials(text))}</span>");
+    }
+
+    /// <summary>The tile of a repository: its kind as an icon (private, fork, archived) in the hue of its name.</summary>
+    public static IHtmlContent RepoTile(string fullName, bool isPrivate, bool isFork = false, bool isArchived = false, string? extraClass = null)
+    {
+        var icon = Icon(isArchived ? "archive" : isPrivate ? "lock" : isFork ? "fork" : "repo");
+        return new HtmlString($"<span class=\"mg-tile {Hue(fullName)}{(extraClass is null ? string.Empty : " " + extraClass)}\" aria-hidden=\"true\">{icon}</span>");
+    }
+
+    /// <summary>The icon of a file by its name: text, picture, archive, script, or just a file.</summary>
+    public static string FileIcon(string name) => Path.GetExtension(name).ToUpperInvariant() switch
+    {
+        ".MD" or ".MARKDOWN" or ".TXT" or ".RST" or ".ADOC" or ".PDF" => "file-text",
+        ".PNG" or ".JPG" or ".JPEG" or ".GIF" or ".WEBP" or ".SVG" or ".ICO" or ".AVIF" or ".BMP" => "image",
+        ".ZIP" or ".GZ" or ".TAR" or ".7Z" or ".RAR" => "archive",
+        ".SH" or ".BASH" or ".PS1" or ".CMD" or ".BAT" => "terminal",
+        _ => "file",
+    };
+
+    /// <summary>A share in percent as people read it: 12.3 %, never 0 for something that is there.</summary>
+    public static string Percent(double value) => value < 0.1 ? "< " + 0.1.ToString("0.0", CultureInfo.CurrentUICulture) + " %" : value.ToString("0.0", CultureInfo.CurrentUICulture) + " %";
 
     /// <summary>A size for people: 812 B, 14.2 KB, 3.1 MB.</summary>
     public static string Bytes(long bytes)

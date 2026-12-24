@@ -11,10 +11,10 @@
 }
 <ol class="mg-timeline">
     <li class="mg-timeline__item">
+        @Ui.Avatar(i.AuthorDisplay ?? "?", "")
         <article class="mat-card mg-comment" aria-labelledby="comment-0-head">
-            <div class="mat-card__head mg-comment__head" id="comment-0-head">
-                <span class="mat-avatar mat-avatar--sm" aria-hidden="true">@Ui.Initials(i.AuthorDisplay ?? "?")</span>
-                @if (i.AuthorName is not null) { <a href="/@i.AuthorName"><strong>@i.AuthorName</strong></a> } else { <strong>@Who(null)</strong> }
+            <div class="mg-comment__head" id="comment-0-head">
+                @if (i.AuthorName is not null) { <a href="/@i.AuthorName"><strong>@(i.AuthorDisplay ?? i.AuthorName)</strong></a> } else { <strong>@Who(null)</strong> }
                 <span class="mg-muted">@L["Issues.OpenedAgo", Ago.Of(i.Created, Model.Zone)]</span>
                 @if (i.Updated > i.Created.AddMinutes(1))
                 {
@@ -38,10 +38,10 @@
         if (c.Kind == CommentKind.Comment)
         {
             <li class="mg-timeline__item" id="comment-@c.Id">
+                @Ui.Avatar(c.AuthorDisplay ?? "?", "")
                 <article class="mat-card mg-comment" aria-labelledby="comment-@c.Id-head">
-                    <div class="mat-card__head mg-comment__head" id="comment-@c.Id-head">
-                        <span class="mat-avatar mat-avatar--sm" aria-hidden="true">@Ui.Initials(c.AuthorDisplay ?? "?")</span>
-                        @if (c.AuthorName is not null) { <a href="/@c.AuthorName"><strong>@c.AuthorName</strong></a> } else { <strong>@Who(null)</strong> }
+                    <div class="mg-comment__head" id="comment-@c.Id-head">
+                        @if (c.AuthorName is not null) { <a href="/@c.AuthorName"><strong>@(c.AuthorDisplay ?? c.AuthorName)</strong></a> } else { <strong>@Who(null)</strong> }
                         <a class="mg-muted" href="#comment-@c.Id"><time datetime="@c.Created.ToString("o")" title="@Dates.Stamp(c.Created, Model.Zone)">@Ago.Of(c.Created, Model.Zone)</time></a>
                         @if (c.Updated > c.Created.AddMinutes(1))
                         {
@@ -59,21 +59,22 @@
         }
         else
         {
+            var tone = c.Kind switch { CommentKind.Merged => "info", CommentKind.Reopened => "ok", _ => string.Empty };
             var (icon, text) = c.Kind switch
             {
-                CommentKind.Closed => ("issue-closed", L["Timeline.Closed", Who(c.AuthorName)].Value),
-                CommentKind.Reopened => ("issue", L["Timeline.Reopened", Who(c.AuthorName)].Value),
-                CommentKind.Merged => ("merge", L["Timeline.Merged", Who(c.AuthorName), c.Detail is { Length: >= 8 } m ? m[..8] : c.Detail ?? string.Empty].Value),
-                CommentKind.Renamed => ("edit", L["Timeline.Renamed", Who(c.AuthorName), c.Detail ?? string.Empty].Value),
-                CommentKind.Assigned => ("user", L["Timeline.Assigned", Who(c.AuthorName), c.Detail ?? string.Empty].Value),
-                CommentKind.Unassigned => ("user", L["Timeline.Unassigned", Who(c.AuthorName)].Value),
-                CommentKind.Labeled => ("tag", string.IsNullOrEmpty(c.Detail) ? L["Timeline.LabelsCleared", Who(c.AuthorName)].Value : L["Timeline.Labeled", Who(c.AuthorName), c.Detail].Value),
-                CommentKind.Pushed => ("commit", L["Timeline.Pushed", Who(c.AuthorName), (c.Detail ?? "0").Split('|')[0]].Value),
+                CommentKind.Closed => ("issue-closed", L["Timeline.Closed", Who(c.AuthorDisplay ?? c.AuthorName)].Value),
+                CommentKind.Reopened => ("issue", L["Timeline.Reopened", Who(c.AuthorDisplay ?? c.AuthorName)].Value),
+                CommentKind.Merged => ("merge", L["Timeline.Merged", Who(c.AuthorDisplay ?? c.AuthorName), c.Detail is { Length: >= 8 } m ? m[..8] : c.Detail ?? string.Empty].Value),
+                CommentKind.Renamed => ("edit", L["Timeline.Renamed", Who(c.AuthorDisplay ?? c.AuthorName), c.Detail ?? string.Empty].Value),
+                CommentKind.Assigned => ("user", L["Timeline.Assigned", Who(c.AuthorDisplay ?? c.AuthorName), c.Detail ?? string.Empty].Value),
+                CommentKind.Unassigned => ("user", L["Timeline.Unassigned", Who(c.AuthorDisplay ?? c.AuthorName)].Value),
+                CommentKind.Labeled => ("tag", string.IsNullOrEmpty(c.Detail) ? L["Timeline.LabelsCleared", Who(c.AuthorDisplay ?? c.AuthorName)].Value : L["Timeline.Labeled", Who(c.AuthorDisplay ?? c.AuthorName), c.Detail].Value),
+                CommentKind.Pushed => ("commit", L["Timeline.Pushed", Who(c.AuthorDisplay ?? c.AuthorName), (c.Detail ?? "0").Split('|')[0]].Value),
                 _ => ("info", string.Empty),
             };
             <li class="mg-timeline__event">
-                <span class="mg-timeline__icon">@Ui.Icon(icon)</span>
-                <span>@text</span>
+                <span class="mg-timeline__icon @(tone.Length > 0 ? "mg-timeline__icon--" + tone : "")">@Ui.Icon(icon)</span>
+                <span class="mg-timeline__text">@text
                 @if (c.Kind == CommentKind.Merged && c.Detail is { Length: > 0 } merged)
                 {
                     <a class="mat-mono" href="@r.Url/commit/@merged">@merged[..Math.Min(8, merged.Length)]</a>
@@ -82,7 +83,7 @@
                 {
                     <a class="mat-mono" href="@r.Url/commit/@pushed[1]">@pushed[1][..Math.Min(8, pushed[1].Length)]</a>
                 }
-                <time class="mg-muted" datetime="@c.Created.ToString("o")">@Ago.Of(c.Created, Model.Zone)</time>
+                · <time datetime="@c.Created.ToString("o")" title="@Dates.Stamp(c.Created, Model.Zone)">@Ago.Of(c.Created, Model.Zone)</time></span>
             </li>
         }
     }

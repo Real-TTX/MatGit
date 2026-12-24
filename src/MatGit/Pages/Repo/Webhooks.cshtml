@@ -22,46 +22,33 @@
     }
     else
     {
-        <mg-table caption="@L["Webhooks.Title"]">
-            <thead>
-                <tr>
-                    <th scope="col">@L["Webhooks.Url"]</th>
-                    <th scope="col" class="mat-hide-sm">@L["Webhooks.Events"]</th>
-                    <th scope="col">@L["Webhooks.State"]</th>
-                    <th scope="col" class="mat-hide-md">@L["Webhooks.LastDelivery"]</th>
-                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var h in Model.Items)
-                {
-                    <tr>
-                        <td data-label="@L["Webhooks.Url"]">
-                            <a class="mg-name" href="@r.Url/settings/hooks/edit?id=@h.Id">@Ui.Icon("link")<span class="mat-mono">@Webhooks.Address(h.Url)</span></a>
-                            @if (h.HasSecret)
-                            {
-                                <small class="mg-block-line mg-muted">@Ui.Icon("lock")@L["Webhooks.Signed"]</small>
-                            }
-                        </td>
-                        <td data-label="@L["Webhooks.Events"]" class="mat-hide-sm">
-                            @foreach (var name in Webhooks.EventNames(h.Events))
-                            {
-                                <span class="mat-pill mat-pill--plain mat-mono">@name</span>
-                            }
-                        </td>
-                        <td data-label="@L["Webhooks.State"]"><span class="mat-pill @(h.IsActive ? "mat-pill--ok" : "mat-pill--plain")">@L[h.IsActive ? "Common.Active" : "Webhooks.Inactive"]</span></td>
-                        <td data-label="@L["Webhooks.LastDelivery"]" class="mat-hide-md">
+        <ul class="mat-itemlist mat-itemlist--inset mg-rows" aria-label="@L["Webhooks.Title"]">
+            @foreach (var h in Model.Items)
+            {
+                <li class="mg-row">
+                    <span class="mat-item__tile mg-row__lead" aria-hidden="true">@Ui.Icon("link")</span>
+                    <div class="mg-row__main">
+                        <div class="mg-row__title">
+                            <a class="mg-row__link mat-mono" href="@r.Url/settings/hooks/edit?id=@h.Id">@Webhooks.Address(h.Url)</a>
+                            <span class="mat-pill @(h.IsActive ? "mat-pill--ok" : "mat-pill--plain")">@L[h.IsActive ? "Common.Active" : "Webhooks.Inactive"]</span>
+                        </div>
+                        <div class="mg-row__meta">
                             <partial name="Repo/_DeliveryState" model="@((h.LastState, h.LastStatusCode))" />
                             @if (h.LastDelivery is { } last)
                             {
-                                <small class="mg-block-line mat-mono mg-muted">@Dates.Stamp(last, Model.Zone)</small>
+                                <time datetime="@last.ToString("o")" title="@Dates.Stamp(last, Model.Zone)">@Ago.Of(last, Model.Zone)</time>
                             }
-                        </td>
-                        <td class="mat-table__cell-actions"><div class="mat-table__actions"><a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/settings/hooks/edit?id=@h.Id" aria-label="@L["Common.EditNamed", Webhooks.Address(h.Url)]" data-tip="@L["Common.Edit"]">@Ui.Icon("chevron-right")</a></div></td>
-                    </tr>
-                }
-            </tbody>
-        </mg-table>
+                            @if (h.HasSecret)
+                            {
+                                <span class="mg-fact">@Ui.Icon("lock")@L["Webhooks.Signed"]</span>
+                            }
+                            <span class="mat-mono mg-row__id">@string.Join(", ", Webhooks.EventNames(h.Events))</span>
+                        </div>
+                    </div>
+                    <span class="mg-row__end mg-row__chevron" aria-hidden="true">@Ui.Icon("chevron-right")</span>
+                </li>
+            }
+        </ul>
     }
 
     @if (Model.CanAdd)

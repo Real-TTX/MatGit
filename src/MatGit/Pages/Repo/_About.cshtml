@@ -1,36 +1,42 @@
 @model MatGit.Pages.Repo.CodeModel
-@* The card beside the code: what the repository is, how to clone it, its numbers, Star and Fork (the actions of the repository, under its content). *@
+@* The panel beside the code: the website, the languages as a bar with their shares, the numbers of the repository. Star, Fork and Clone are in the head. *@
 @{
     var r = Model.Repo;
+    var languages = Model.Languages;
 }
-<section class="mat-card" aria-labelledby="about-title">
-    <div class="mat-card__head"><h2 class="mat-card__title" id="about-title">@Ui.Icon("info")@L["Repos.About"]</h2></div>
+<section class="mat-card mg-about-panel" aria-labelledby="about-title">
+    <div class="mat-card__head"><h2 class="mat-card__title" id="about-title">@L["Repos.About"]</h2></div>
     <div class="mat-card__body mg-stack">
-        @if (!string.IsNullOrEmpty(r.Description))
-        {
-            <p>@r.Description</p>
-        }
         @if (!string.IsNullOrEmpty(r.Website))
         {
-            <p><a class="mg-name" href="@r.Website" rel="nofollow noopener">@Ui.Icon("globe")<span class="mg-clip">@r.Website</span></a></p>
+            <a class="mg-name" href="@r.Website" rel="nofollow noopener">@Ui.Icon("link")<span class="mg-clip">@r.Website.Replace("https://", string.Empty, StringComparison.OrdinalIgnoreCase)</span></a>
         }
-        <partial name="_Commands" model="Model.CloneCommands" />
-        <dl class="mat-kv mg-kv-tight">
-            <dt>@Ui.Icon("star")@L["Repos.Stars"]</dt><dd class="mat-mono">@r.Stars</dd>
-            <dt>@Ui.Icon("fork")@L["Repos.Forks"]</dt><dd class="mat-mono">@r.Forks</dd>
-            <dt>@Ui.Icon("hard-drive")@L["Repos.Size"]</dt><dd class="mat-mono">@Ui.Bytes(r.Size)</dd>
+        @if (languages.Count > 0)
+        {
+            <div class="mg-languages">
+                <h3 class="mg-label">@L["Languages.Title"]</h3>
+                <div class="mat-meter mat-meter--stack mg-languages__bar" aria-hidden="true">
+                    @foreach (var l in languages)
+                    {
+                        <span class="mat-meter__fill" data-value="@l.Percent.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" data-colour="@l.Colour"></span>
+                    }
+                </div>
+                <ul class="mg-languages__list">
+                    @foreach (var l in languages)
+                    {
+                        <li><span class="mat-dot" data-colour="@l.Colour" aria-hidden="true"></span><span>@l.Name</span><span class="mg-muted">@Ui.Percent(l.Percent)</span></li>
+                    }
+                </ul>
+            </div>
+        }
+        <dl class="mg-facts">
             @if (r.LastPush is { } push)
             {
-                <dt>@Ui.Icon("upload")@L["Repos.LastPush"]</dt><dd>@Ago.Of(push, Model.Zone)</dd>
+                <div><dt>@Ui.Icon("upload")@L["Repos.LastPush"]</dt><dd>@Ago.Of(push, Model.Zone)</dd></div>
             }
+            <div><dt>@Ui.Icon("hard-drive")@L["Repos.Size"]</dt><dd>@Ui.Bytes(r.Size)</dd></div>
+            <div><dt>@Ui.Icon("star")@L["Repos.Stars"]</dt><dd>@r.Stars</dd></div>
+            <div><dt>@Ui.Icon("fork")@L["Repos.Forks"]</dt><dd>@r.Forks</dd></div>
         </dl>
-        @if (Model.SignedIn)
-        {
-            <form method="post" class="mat-btn-row mat-btn-row--plain">
-                <input type="hidden" name="on" value="@(Model.Starred ? "false" : "true")" />
-                <button type="submit" class="mat-btn mat-btn--secondary" formaction="@r.Url?handler=Star">@Ui.Icon("star")<span>@L[Model.Starred ? "Repos.Unstar" : "Repos.Star"]</span></button>
-                <a class="mat-btn mat-btn--secondary" href="@r.Url/fork">@Ui.Icon("fork")<span>@L["Repos.Fork"]</span></a>
-            </form>
-        }
     </div>
 </section>

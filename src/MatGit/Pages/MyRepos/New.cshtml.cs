@@ -72,6 +72,11 @@ public sealed class NewModel : AppPageModel
             OwnerId = Actor.OwnerId ?? 0;
         }
 
+        if (Request.Query["start"] == "empty")
+        {
+            Start = "empty";
+        }
+
         if (Request.Query["import"] == "1")
         {
             Start = "import";

@@ -14,29 +14,7 @@
     }
     else
     {
-        <mg-table caption="@L["Activity.Title"]">
-            <thead><tr><th scope="col">@L["Activity.Col.Date"]</th><th scope="col">@L["Activity.Col.What"]</th><th scope="col" class="mat-hide-sm">@L["Activity.Col.Item"]</th></tr></thead>
-            <tbody>
-                @foreach (var a in Model.Items)
-                {
-                    var (icon, text) = ActivityText.Describe(a);
-                    <tr>
-                        <td data-label="@L["Activity.Col.Date"]" class="mat-mono">@Dates.Stamp(a.Date, Model.Zone)</td>
-                        <td data-label="@L["Activity.Col.What"]"><span class="mg-name">@Ui.Icon(icon)<span>@text</span></span></td>
-                        <td data-label="@L["Activity.Col.Item"]" class="mat-hide-sm mat-mono">
-                            @if (a.Url is not null)
-                            {
-                                <a href="@a.Url">@a.Target</a>
-                            }
-                            else
-                            {
-                                @a.Target
-                            }
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </mg-table>
+        <div class="mat-card mg-feed-card"><partial name="_Feed" model="@((Model.Items.ToList(), Model.Zone))" /></div>
     }
     <partial name="_Pager" model="Model.Pager" />
 </div>

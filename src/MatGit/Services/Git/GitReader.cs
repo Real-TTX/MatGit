@@ -156,6 +156,25 @@ public static class GitReader
     public static Task<(int ExitCode, string Error)> CopyBlobAsync(string dir, string objectId, Stream output, CancellationToken ct)
         => GitCli.StreamAsync(dir, ["cat-file", "blob", objectId], null, output, ct);
 
+    /// <summary>The path and the size of every file of a commit (what the languages of a repository are counted from), at most <paramref name="max"/> of them.</summary>
+    public static async Task<List<(string Path, long Size)>> FileSizesAsync(string dir, string commit, CancellationToken ct, int max = 50_000)
+    {
+        var files = new List<(string, long)>();
+        await foreach (var record in GitCli.RecordsAsync(dir, ["ls-tree", "-r", "-l", "-z", "--end-of-options", commit], '\0', ct))
+        {
+            if (ParseTreeLine(record, string.Empty) is { Kind: GitEntryKind.File } entry)
+            {
+                files.Add((entry.Path, entry.Size));
+                if (files.Count >= max)
+                {
+                    break;
+                }
+            }
+        }
+
+        return files;
+    }
+
     /// <summary>The commits of a revision (and a path), newest first: <paramref name="take"/> after skipping <paramref name="skip"/>.</summary>
     public static async Task<IReadOnlyList<GitCommit>> LogAsync(string dir, string revision, string? path, int skip, int take, CancellationToken ct, bool firstParent = false)
     {

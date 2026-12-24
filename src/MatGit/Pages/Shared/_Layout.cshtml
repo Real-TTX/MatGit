@@ -79,7 +79,7 @@
                     @if (user is not null)
                     {
                         <button type="button" class="mat-user" data-menu-toggle="user-menu" data-menu-place="top" aria-haspopup="menu" aria-expanded="false">
-                            <span class="mat-avatar" aria-hidden="true">@Ui.Initials(user.DisplayName)</span>
+                            @Ui.Avatar(user.DisplayName, "")
                             <span class="mat-user__text">
                                 <span class="mat-user__name">@user.DisplayName</span>
                                 <span class="mat-user__role">@user.UserName · @Me.RoleName</span>
@@ -190,7 +190,7 @@
     {
         <div class="mat-menu" id="user-menu" role="menu" aria-label="@user.DisplayName" hidden>
             <div class="mat-menu__head">
-                <span class="mat-avatar" aria-hidden="true">@Ui.Initials(user.DisplayName)</span>
+                @Ui.Avatar(user.DisplayName, "")
                 <div><strong>@user.DisplayName</strong><small>@user.Email</small></div>
             </div>
             <a class="mat-menu__item" role="menuitem" href="/@user.UserName">@Ui.Icon("user")<span>@L["Shell.MyProfile"]</span></a>
@@ -220,6 +220,7 @@
 
     @ClientTexts.Script()
     <script src="~/matui/matui.js" asp-append-version="true"></script>
+    <script src="~/js/repo.js" asp-append-version="true"></script>
     <script src="~/js/offline.js" asp-append-version="true"></script>
     <script src="~/js/pwa.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)

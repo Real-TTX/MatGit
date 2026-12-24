@@ -41,5 +41,13 @@
   "Overview.Sub": { "en": "Your repositories and what happened in the repositories you may read.", "de": "Deine Repositories und was in den Repositories passiert ist, die du lesen darfst." },
   "Overview.NoRepos": { "en": "No repositories yet: create one or import one.", "de": "Noch keine Repositories: leg eines an oder importiere eines." },
   "Search.Label": { "en": "Search MatGit", "de": "MatGit durchsuchen" },
-  "Search.Placeholder": { "en": "Search repositories and people", "de": "Repositories und Personen suchen" }
+  "Search.Placeholder": { "en": "Search repositories and people", "de": "Repositories und Personen suchen" },
+  "Overview.First.Title": { "en": "Bring in your first repository", "de": "Hol dir dein erstes Repository" },
+  "Overview.First.Text": { "en": "Choose how you want to start.", "de": "Wähle, wie du anfangen willst." },
+  "Overview.First.Create": { "en": "Start a project", "de": "Projekt anfangen" },
+  "Overview.First.Create.Text": { "en": "Create a repository with a README.", "de": "Leg ein Repository mit README an." },
+  "Overview.First.Import": { "en": "Import a project", "de": "Projekt importieren" },
+  "Overview.First.Import.Text": { "en": "Copy it from GitHub, GitLab or Gitea.", "de": "Kopiere es von GitHub, GitLab oder Gitea." },
+  "Overview.First.Push": { "en": "Push a project", "de": "Projekt pushen" },
+  "Overview.First.Push.Text": { "en": "Create an empty repository and push into it.", "de": "Leg ein leeres Repository an und pushe hinein." }
 }

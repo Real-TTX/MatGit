@@ -15,34 +15,39 @@
 
 <partial name="Repo/_RepoHead" model="Model" />
 
-<partial name="Repo/_IssueTitle" model="@((i, p.IsMerged, false))" />
-<p class="mg-pull-branches">
-    @if (p.IsMerged)
-    {
-        <span>@L["Pulls.MergedInfo", p.MergedBy ?? L["Issues.Ghost"].Value, Ago.Of(p.MergedDate ?? DateTime.UtcNow, Model.Zone)]</span>
-    }
-    else
-    {
-        <span>@L[Model.Commits.Count == 1 ? "Pulls.WantsMergeOne" : "Pulls.WantsMerge", i.AuthorName ?? L["Issues.Ghost"].Value, Model.Commits.Count]</span>
-    }
-    <span class="mat-pill mat-pill--plain mat-mono">@p.BaseBranch</span>
-    <span aria-hidden="true">←</span><span class="mat-sr-only">@L["Pulls.From"]</span>
-    <span class="mat-pill mat-pill--plain mat-mono">@p.HeadLabel</span>
-    @if (p.HeadGone && !p.IsMerged)
-    {
-        <span class="mat-pill mat-pill--warn">@L["Pulls.HeadGone"]</span>
-    }
-</p>
+@{
+    Func<object, Microsoft.AspNetCore.Html.IHtmlContent> sub = @<text>
+        <span class="mg-pull-branches">
+            @if (p.IsMerged)
+            {
+                <span>@L["Pulls.MergedInfo", p.MergedBy ?? L["Issues.Ghost"].Value, Ago.Of(p.MergedDate ?? DateTime.UtcNow, Model.Zone)]</span>
+            }
+            else
+            {
+                <span>@L[Model.Commits.Count == 1 ? "Pulls.WantsMergeOne" : "Pulls.WantsMerge", i.AuthorDisplay ?? i.AuthorName ?? L["Issues.Ghost"].Value, Model.Commits.Count]</span>
+            }
+            <span class="mg-ref">@Ui.Icon("branch")@p.BaseBranch</span>
+            <span aria-hidden="true">←</span><span class="mat-sr-only">@L["Pulls.From"]</span>
+            <span class="mg-ref">@Ui.Icon("branch")@p.HeadLabel</span>
+            @if (p.HeadGone && !p.IsMerged)
+            {
+                <span class="mat-pill mat-pill--warn">@L["Pulls.HeadGone"]</span>
+            }
+        </span>
+    </text>;
+    ViewData["IssueSub"] = sub(null!);
+}
+<partial name="Repo/_IssueTitle" model="@((i, p.IsMerged, $"{r.Url}/pulls/{i.Number}"))" />
 
 <mg-tabs label="@L["Pulls.One"]">
     <mg-tab href="@Model.TabUrl("conversation")" active="@(Model.View == "conversation")">@Ui.Icon("message-square")<span>@L["Pulls.Tab.Conversation"]</span></mg-tab>
-    <mg-tab href="@Model.TabUrl("commits")" active="@(Model.View == "commits")">@Ui.Icon("commit")<span>@L["Commits.Title"]</span><span class="mat-badge">@Model.Commits.Count</span></mg-tab>
+    <mg-tab href="@Model.TabUrl("commits")" active="@(Model.View == "commits")">@Ui.Icon("commit")<span>@L["Commits.Title"]</span><span class="mg-count">@Model.Commits.Count</span></mg-tab>
     <mg-tab href="@Model.TabUrl("files")" active="@(Model.View == "files")">@Ui.Icon("diff")<span>@L["Pulls.Tab.Files"]</span></mg-tab>
 </mg-tabs>
 
 @if (Model.View == "commits")
 {
-    <div class="mat-list">
+    <div class="mg-days">
         @if (Model.Commits.Count == 0)
         {
             <partial name="_Empty" model="@(new EmptyStateModel("commit", L["Commits.Empty"].Value, L["Pulls.NoCommits"].Value, false))" />
@@ -63,78 +68,62 @@ else
         <div class="mat-col-12 mat-col-lg-9">
             <partial name="Repo/_Timeline" model="@(new TimelineModel(r, i, Model.Timeline, Model.Zone))" />
 
-            @if (Model.Checks is { } checks && (checks.Statuses.Count > 0 || Model.Required.Count > 0))
-            {
-                <section class="mat-card mg-merge" aria-labelledby="checks-title">
-                    <div class="mat-card__head">
-                        <h2 class="mat-card__title" id="checks-title">@Ui.Icon("list-checks")@L["Statuses.Title"]</h2>
-                        <partial name="Repo/_StatusIcon" model="@checks.State" />
-                    </div>
-                    <div class="mat-card__body">
-                        <partial name="Repo/_Checks" model="@((checks.Statuses, Model.Required))" />
-                    </div>
-                </section>
+            @{
+                var checks = Model.Checks is { } found && (found.Statuses.Count > 0 || Model.Required.Count > 0) ? found : null;
+                var (state, stateIcon) = m is null ? ("plain", "list-checks") : m.Problem is not null ? ("warn", "alert") : m.UpToDate ? ("plain", "info")
+                    : !m.CanMerge ? ("error", "x-circle") : !m.ChecksPassed ? ("warn", "clock") : ("ok", "merge");
             }
-
-            @if (m is not null)
+            @if (checks is not null || m is not null)
             {
-                <section class="mat-card mg-merge" aria-labelledby="merge-title">
-                    <div class="mat-card__head"><h2 class="mat-card__title" id="merge-title">@Ui.Icon("merge")@L["Pulls.Merge"]</h2></div>
-                    <div class="mat-card__body mg-stack">
-                        @if (m.Problem is not null)
+                <section class="mg-timeline__item mg-timeline__item--merge" aria-labelledby="@(m is not null ? "merge-title" : "checks-title")">
+                    <span class="mg-mergeicon mg-mergeicon--@state" aria-hidden="true">@Ui.Icon(stateIcon)</span>
+                    <div class="mat-card mg-merge mg-merge--@state">
+                        @if (checks is not null)
                         {
-                            <div class="mat-alert mat-alert--warning" role="status">@Ui.Icon("alert")<div class="mat-alert__body">@m.Problem</div></div>
+                            <div class="mg-merge__part">
+                                <h2 class="mg-merge__title" id="checks-title"><partial name="Repo/_StatusIcon" model="@checks.State" />@L["Statuses.Title"]</h2>
+                                <partial name="Repo/_Checks" model="@((checks.Statuses, Model.Required))" />
+                            </div>
                         }
-                        else if (m.UpToDate)
+                        @if (m is not null)
                         {
-                            <div class="mat-alert mat-alert--info" role="status">@Ui.Icon("info")<div class="mat-alert__body">@L["Pulls.UpToDate"]</div></div>
-                        }
-                        else if (!m.CanMerge)
-                        {
-                            <div class="mat-alert mat-alert--danger" role="status">
-                                @Ui.Icon("x-circle")
-                                <div class="mat-alert__body">
-                                    <strong>@L["Pulls.HasConflicts"]</strong>
-                                    <ul class="mat-alert__list">
+                            <div class="mg-merge__part mg-merge__part--state" role="status">
+                                <h2 class="mg-merge__title mg-merge__title--state" id="merge-title">@Ui.Icon(state == "ok" ? "check-circle" : stateIcon)<span>@(m.Problem is not null ? m.Problem : m.UpToDate ? L["Pulls.UpToDate"].Value : !m.CanMerge ? L["Pulls.HasConflicts"].Value : !m.ChecksPassed ? L["Pulls.ChecksWaiting"].Value : L["Pulls.CanMerge"].Value)</span></h2>
+                                @if (m.Problem is null && !m.UpToDate && !m.CanMerge)
+                                {
+                                    <ul class="mg-merge__files">
                                         @foreach (var f in m.Conflicts.Take(20))
                                         {
-                                            <li class="mat-mono">@f</li>
+                                            <li class="mat-mono">@Ui.Icon("file")@f</li>
                                         }
                                     </ul>
-                                    <p>@L["Pulls.ConflictsHelp", p.BaseBranch, p.HeadBranch]</p>
-                                </div>
-                            </div>
-                        }
-                        else if (!m.ChecksPassed)
-                        {
-                            <div class="mat-alert mat-alert--warning" role="status">
-                                @Ui.Icon("clock")
-                                <div class="mat-alert__body">
-                                    <strong>@L["Pulls.ChecksWaiting"]</strong>
-                                    <ul class="mat-alert__list">
+                                    <p class="mg-muted">@L["Pulls.ConflictsHelp", p.BaseBranch, p.HeadBranch]</p>
+                                }
+                                else if (m.Problem is null && !m.UpToDate && !m.ChecksPassed)
+                                {
+                                    <ul class="mg-merge__files">
                                         @foreach (var name in m.Gate!.Missing)
                                         {
-                                            <li class="mat-mono">@name</li>
+                                            <li class="mat-mono">@Ui.Icon("clock")@name</li>
                                         }
                                     </ul>
-                                    <p>@L["Pulls.ChecksHelp", p.BaseBranch]</p>
-                                </div>
-                            </div>
-                        }
-                        else
-                        {
-                            <div class="mat-alert mat-alert--success" role="status">@Ui.Icon("check-circle")<div class="mat-alert__body">@L["Pulls.CanMerge"]</div></div>
-                            <form class="mat-form" method="post" asp-antiforgery="true" action="@r.Url/pulls/@i.Number?handler=Merge" novalidate>
-                                <mg-field name="Style" kind="radios" label="@L["Pulls.Style"]" value="@Model.Style" options="Model.Styles" />
-                                <mg-field name="Message" id="merge-message" kind="textarea" label="@L["Pulls.MergeMessage"]" rows="3" optional hint="@L["Pulls.MergeMessage.Hint"]" />
-                                @if (p.SameRepository && p.HeadBranch != r.DefaultBranch && !Model.HeadKept)
-                                {
-                                    <mg-field name="DeleteBranch" kind="check" label="@L["Pulls.DeleteBranch", p.HeadBranch]" value="false" />
+                                    <p class="mg-muted">@L["Pulls.ChecksHelp", p.BaseBranch]</p>
                                 }
-                                <div class="mat-btn-row">
-                                    <button type="submit" class="mat-btn mat-btn--primary" data-confirm="@L["Pulls.MergeConfirm", i.Number, p.BaseBranch]" data-confirm-ok="@L["Pulls.MergeNow"]">@Ui.Icon("merge")<span>@L["Pulls.MergeNow"]</span></button>
-                                </div>
-                            </form>
+                            </div>
+                            @if (m.Problem is null && !m.UpToDate && m.CanMerge && m.ChecksPassed)
+                            {
+                                <form class="mat-form mg-merge__part" method="post" asp-antiforgery="true" action="@r.Url/pulls/@i.Number?handler=Merge" novalidate>
+                                    <mg-field name="Style" kind="radios" label="@L["Pulls.Style"]" value="@Model.Style" options="Model.Styles" />
+                                    <mg-field name="Message" id="merge-message" kind="textarea" label="@L["Pulls.MergeMessage"]" rows="2" optional hint="@L["Pulls.MergeMessage.Hint"]" full />
+                                    @if (p.SameRepository && p.HeadBranch != r.DefaultBranch && !Model.HeadKept)
+                                    {
+                                        <mg-field name="DeleteBranch" kind="check" label="@L["Pulls.DeleteBranch", p.HeadBranch]" value="false" />
+                                    }
+                                    <div class="mat-btn-row">
+                                        <button type="submit" class="mat-btn mat-btn--primary" data-confirm="@L["Pulls.MergeConfirm", i.Number, p.BaseBranch]" data-confirm-ok="@L["Pulls.MergeNow"]">@Ui.Icon("merge")<span>@L["Pulls.MergeNow"]</span></button>
+                                    </div>
+                                </form>
+                            }
                         }
                     </div>
                 </section>
@@ -143,7 +132,7 @@ else
             <partial name="Repo/_CommentForm" model="@((r, i, $"{r.Url}/pulls/{i.Number}"))" />
         </div>
         <div class="mat-col-12 mat-col-lg-3">
-            <partial name="Repo/_IssueSide" model="@((r, i, $"{r.Url}/pulls/{i.Number}/edit"))" />
+            <partial name="Repo/_IssueSide" model="@((r, i))" />
         </div>
     </div>
 }

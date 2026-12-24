@@ -11,7 +11,7 @@
 }
 
 <div class="mat-page__head mg-owner-head">
-    <span class="mat-avatar mat-avatar--lg" aria-hidden="true">@Ui.Initials(o.DisplayName)</span>
+    @Ui.Avatar(o.DisplayName, "lg")
     <div class="mat-page__title">
         <h1>@o.DisplayName @if (o.DisplayName != o.Name) { <small class="mg-muted">@o.Name</small> }</h1>
         @if (!string.IsNullOrEmpty(o.Description))

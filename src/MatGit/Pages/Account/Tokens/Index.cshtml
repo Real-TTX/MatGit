@@ -16,38 +16,33 @@
     }
     else
     {
-        <mg-table caption="@L["Tokens.Title"]">
-            <thead>
-                <tr>
-                    <th scope="col">@L["Common.Name"]</th>
-                    <th scope="col">@L["Tokens.Scope"]</th>
-                    <th scope="col" class="mat-hide-sm">@L["Tokens.Expires"]</th>
-                    <th scope="col" class="mat-hide-md">@L["Tokens.LastUsed"]</th>
-                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var t in Model.Items)
-                {
-                    <tr>
-                        <td data-label="@L["Common.Name"]"><a class="mg-name" href="/Account/Tokens/Edit?token=@t.Token">@Ui.Icon("key")<span>@t.Name</span></a><small class="mg-block-line mat-mono mg-muted">@t.SecretPrefix…</small></td>
-                        <td data-label="@L["Tokens.Scope"]"><span class="mat-pill @(t.Scope == TokenScope.Write ? "mat-pill--accent" : "mat-pill--plain")">@L["Tokens.Scope." + t.Scope]</span></td>
-                        <td data-label="@L["Tokens.Expires"]" class="mat-mono mat-hide-sm">
+        <ul class="mat-itemlist mat-itemlist--inset mg-rows" aria-label="@L["Tokens.Title"]">
+            @foreach (var t in Model.Items)
+            {
+                <li class="mg-row">
+                    <span class="mat-item__tile mg-row__lead" aria-hidden="true">@Ui.Icon("key")</span>
+                    <div class="mg-row__main">
+                        <div class="mg-row__title">
+                            <a class="mg-row__link" href="/Account/Tokens/Edit?token=@t.Token">@t.Name</a>
+                            <span class="mat-pill @(t.Scope == TokenScope.Write ? "mat-pill--accent" : "mat-pill--plain")">@L["Tokens.Scope." + t.Scope]</span>
                             @if (t.IsExpired)
                             {
                                 <span class="mat-pill mat-pill--error">@L["Tokens.Expired"]</span>
                             }
-                            else
+                        </div>
+                        <div class="mg-row__meta">
+                            <span class="mat-mono">@t.SecretPrefix…</span>
+                            @if (!t.IsExpired)
                             {
-                                @(t.Expires is null ? L["Tokens.NoExpiry"].Value : Dates.Stamp(t.Expires, Model.Zone))
+                                <span>@(t.Expires is null ? L["Tokens.NoExpiry"].Value : L["Tokens.Expires"].Value + ": " + Dates.Stamp(t.Expires, Model.Zone))</span>
                             }
-                        </td>
-                        <td data-label="@L["Tokens.LastUsed"]" class="mat-mono mat-hide-md">@(t.LastUsed is null ? L["Common.Never"].Value : Dates.Stamp(t.LastUsed, Model.Zone))</td>
-                        <td class="mat-table__cell-actions"><div class="mat-table__actions"><a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="/Account/Tokens/Edit?token=@t.Token" aria-label="@L["Common.OpenNamed", t.Name]" data-tip="@L["Common.Open"]">@Ui.Icon("chevron-right")</a></div></td>
-                    </tr>
-                }
-            </tbody>
-        </mg-table>
+                            <span>@L["Tokens.LastUsed"]: @(t.LastUsed is null ? L["Common.Never"].Value : Dates.Stamp(t.LastUsed, Model.Zone))</span>
+                        </div>
+                    </div>
+                    <span class="mg-row__end mg-row__chevron" aria-hidden="true">@Ui.Icon("chevron-right")</span>
+                </li>
+            }
+        </ul>
     }
     <div class="mat-actions">
         <a class="mat-btn mat-btn--primary" href="/Account/Tokens/Edit">@Ui.Icon("plus")<span>@L["Tokens.New"]</span></a>

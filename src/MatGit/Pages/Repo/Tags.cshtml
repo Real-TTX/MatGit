@@ -20,34 +20,26 @@
     }
     else
     {
-        <mg-table caption="@L["Tags.Title"]">
-            <thead>
-                <tr>
-                    <th scope="col">@L["Common.Name"]</th>
-                    <th scope="col" class="mat-hide-md">@L["Commits.Col.Message"]</th>
-                    <th scope="col">@L["Commits.Col.Date"]</th>
-                    <th scope="col">@L["Commits.Col.Id"]</th>
-                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var t in Model.Items)
-                {
-                    <tr>
-                        <td data-label="@L["Common.Name"]"><a class="mg-name mat-mono" href="@r.Url/src/@GitNames.UrlPath(t.Name)">@Ui.Icon("tag")<span>@t.Name</span></a></td>
-                        <td data-label="@L["Commits.Col.Message"]" class="mat-hide-md"><span class="mg-muted mg-clip">@t.Subject</span></td>
-                        <td data-label="@L["Commits.Col.Date"]"><time datetime="@t.Date.ToString("o")" title="@Dates.Stamp(t.Date.UtcDateTime, Model.Zone)">@Ago.Of(t.Date, Model.Zone)</time></td>
-                        <td data-label="@L["Commits.Col.Id"]"><a class="mat-mono" href="@r.Url/commit/@t.CommitId">@t.CommitId[..8]</a></td>
-                        <td class="mat-table__cell-actions">
-                            <div class="mat-table__actions">
-                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@(r.Url + "/archive/" + GitNames.UrlPath(t.Name) + ".zip")" download aria-label="@L["Code.DownloadZip"]" data-tip="@L["Code.DownloadZip"]">@Ui.Icon("download")</a>
-                                <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@(r.Url + "/archive/" + GitNames.UrlPath(t.Name) + ".tar.gz")" download aria-label="@L["Code.DownloadTar"]" data-tip="@L["Code.DownloadTar"]">@Ui.Icon("archive")</a>
-                            </div>
-                        </td>
-                    </tr>
-                }
-            </tbody>
-        </mg-table>
+        <ul class="mat-itemlist mat-itemlist--inset mg-rows" aria-label="@L["Tags.Title"]">
+            @foreach (var t in Model.Items)
+            {
+                <li class="mg-row">
+                    <span class="mat-item__tile mg-row__lead" aria-hidden="true">@Ui.Icon("tag")</span>
+                    <div class="mg-row__main">
+                        <div class="mg-row__title"><a class="mg-row__link mat-mono" href="@r.Url/src/@GitNames.UrlPath(t.Name)">@t.Name</a></div>
+                        <div class="mg-row__meta">
+                            <span class="mg-clip">@t.Subject</span>
+                            <a class="mat-mono mg-row__id" href="@r.Url/commit/@t.CommitId">@t.CommitId[..8]</a>
+                            <time datetime="@t.Date.ToString("o")" title="@Dates.Stamp(t.Date.UtcDateTime, Model.Zone)">@Ago.Of(t.Date, Model.Zone)</time>
+                        </div>
+                    </div>
+                    <span class="mg-row__end mg-row__actions">
+                        <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@(r.Url + "/archive/" + GitNames.UrlPath(t.Name) + ".zip")" download aria-label="@L["Code.DownloadZip"]" data-tip="@L["Code.DownloadZip"]">@Ui.Icon("download")</a>
+                        <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@(r.Url + "/archive/" + GitNames.UrlPath(t.Name) + ".tar.gz")" download aria-label="@L["Code.DownloadTar"]" data-tip="@L["Code.DownloadTar"]">@Ui.Icon("archive")</a>
+                    </span>
+                </li>
+            }
+        </ul>
     }
 
     <partial name="_Pager" model="Model.Pager" />

@@ -114,6 +114,29 @@ public abstract class RepoPageModel : AppPageModel
     /// <summary>The tab of the repository the page belongs to (code, issues, pulls, commits, branches, tags, settings).</summary>
     public virtual string Tab => "code";
 
+    /// <summary>The head of the repository: has the person given it a star?</summary>
+    public bool Starred { get; private set; }
+
+    public string CloneUrl => $"{BaseUrl.TrimEnd('/')}{Repo.Url}.git";
+
+    /// <summary>The clone address over SSH (<c>ssh://git@host:7022/owner/repo.git</c>), or null while git over SSH does not run.</summary>
+    public string? SshCloneUrl => Git.Ssh is null ? null : Git.SshUrlOf(Repo.FullName);
+
+    /// <summary>The clone addresses to copy: HTTPS, and SSH when it runs.</summary>
+    public List<(string Label, string Command)> CloneCommands
+    {
+        get
+        {
+            var list = new List<(string, string)> { (Localization.Text.T("Code.CloneHttps"), CloneUrl) };
+            if (SshCloneUrl is not null)
+            {
+                list.Add((Localization.Text.T("Code.CloneSsh"), SshCloneUrl));
+            }
+
+            return list;
+        }
+    }
+
     protected override async Task<IActionResult?> BeforeAsync()
     {
         var found = await Repositories.FindAsync(Git, Actor, OwnerName, RepoName, HttpContext.RequestAborted);
@@ -129,6 +152,7 @@ public abstract class RepoPageModel : AppPageModel
         }
 
         Repo = found;
+        Starred = SignedIn && HttpMethods.IsGet(Request.Method) && await Repositories.IsStarredAsync(Git, Actor, found.Id, HttpContext.RequestAborted);
         return await LoadAsync();
     }
 

@@ -1,45 +1,69 @@
 @model MatGit.Pages.RepoPageModel
 @*
-    The head of every page of a repository: owner / name with its state (private, archived, a fork), the description, and the areas of the repository as tabs
-    (the page names its tab: RepoPageModel.Tab). Actions do not live here (SHELL-09): they are under the content of each page.
+    The head of every page of a repository, one line: the tile, owner / name (the only h1), its state (private, archived, a fork), and at the right end Star, Fork and
+    Clone (a dialog). The description shows on the code only. Under it the areas of the repository as tabs (the page names its tab: RepoPageModel.Tab).
 *@
 @{
     var r = Model.Repo;
     var tab = Model.Tab;
+    var atRoot = Model is MatGit.Pages.Repo.CodeModel { Blob: null } code && (code.At?.Path.Length ?? 0) == 0;
 }
-<div class="mat-page__head mg-repo-head">
-    <div class="mat-page__title">
-        <h1 class="mg-repo-title">
-            @Ui.Icon(r.IsPrivate ? "lock" : "repo", "mg-repo-title__icon")
-            <a href="/@r.OwnerName">@r.OwnerName</a><span class="mg-repo-title__sep" aria-hidden="true">/</span><a href="@r.Url">@r.Name</a>
-        </h1>
-        <div class="mg-pills">
-            <span class="mat-pill @(r.IsPrivate ? "mat-pill--warn" : "mat-pill--plain")">@L[r.IsPrivate ? "Repos.Private" : "Repos.Public"]</span>
-            @if (r.IsArchived)
-            {
-                <span class="mat-pill mat-pill--info">@L["Repos.Archived"]</span>
-            }
-            @if (r.ForkOfName is not null)
-            {
-                <span class="mat-pill mat-pill--plain">@Ui.Icon("fork")<span>@L["Repos.ForkOf"] <a href="/@r.ForkOfName">@r.ForkOfName</a></span></span>
-            }
+<header class="mg-repo-head @(atRoot ? "" : "mg-repo-head--slim")">
+    @Ui.RepoTile(r.FullName, r.IsPrivate, r.ForkOfName is not null, r.IsArchived, "mg-tile--lg")
+    <div class="mg-repo-head__main">
+        <div class="mg-repo-head__line">
+            <h1 class="mg-repo-title"><a href="/@r.OwnerName">@r.OwnerName</a><span class="mg-repo-title__sep" aria-hidden="true">/</span><a class="mg-repo-title__name" href="@r.Url">@r.Name</a></h1>
+            <span class="mg-pills">
+                <span class="mat-pill @(r.IsPrivate ? "mat-pill--warn" : "mat-pill--plain")">@L[r.IsPrivate ? "Repos.Private" : "Repos.Public"]</span>
+                @if (r.IsArchived)
+                {
+                    <span class="mat-pill mat-pill--info">@L["Repos.Archived"]</span>
+                }
+            </span>
         </div>
-        @if (!string.IsNullOrEmpty(r.Description))
+        @if (r.ForkOfName is not null)
         {
-            <p class="mat-page__sub">@r.Description</p>
+            <p class="mg-repo-head__sub">@L["Repos.ForkOf"] <a href="/@r.ForkOfName">@r.ForkOfName</a></p>
+        }
+        @if (atRoot && !string.IsNullOrEmpty(r.Description))
+        {
+            <p class="mg-repo-head__sub">@r.Description</p>
         }
     </div>
-</div>
+    <div class="mg-repo-head__actions">
+        @if (Model.SignedIn)
+        {
+            <form method="post" asp-antiforgery="true" action="@r.Url?handler=Star">
+                <input type="hidden" name="on" value="@(Model.Starred ? "false" : "true")" />
+                <input type="hidden" name="returnUrl" value="@Model.Here" />
+                <button type="submit" class="mat-btn mat-btn--secondary mg-count-btn @(Model.Starred ? "is-on" : "")" aria-pressed="@(Model.Starred ? "true" : "false")" data-tip="@L[Model.Starred ? "Repos.StarredTip" : "Repos.Star"]">@Ui.Icon("star")<span>@L["Repos.Stars"]</span><span class="mg-count">@r.Stars</span></button>
+            </form>
+            @if (!r.IsEmpty)
+            {
+                <a class="mat-btn mat-btn--secondary mg-count-btn" href="@r.Url/fork" data-tip="@L["Repos.Fork"]">@Ui.Icon("fork")<span>@L["Repos.Forks"]</span><span class="mg-count">@r.Forks</span></a>
+            }
+        }
+        @if (!r.IsEmpty)
+        {
+            <button type="button" class="mat-btn mat-btn--primary" data-dialog-open="mg-clone" data-clone-open aria-haspopup="dialog">@Ui.Icon("copy")<span>@L["Code.Clone"]</span></button>
+        }
+    </div>
+</header>
+
+@if (!r.IsEmpty)
+{
+    <partial name="Repo/_CloneDialog" model="Model" />
+}
 
 <mg-tabs label="@L["Repos.Areas"]">
     <mg-tab href="@r.Url" active="@(tab == "code")">@Ui.Icon("code")<span>@L["Repos.Tab.Code"]</span></mg-tab>
     @if (r.HasIssues)
     {
-        <mg-tab href="@r.Url/issues" active="@(tab == "issues")">@Ui.Icon("issue")<span>@L["Issues.Title"]</span>@if (r.OpenIssues > 0) { <span class="mat-badge">@r.OpenIssues</span> }</mg-tab>
+        <mg-tab href="@r.Url/issues" active="@(tab == "issues")">@Ui.Icon("issue")<span>@L["Issues.Title"]</span>@if (r.OpenIssues > 0) { <span class="mg-count">@r.OpenIssues</span> }</mg-tab>
     }
     @if (r.HasPullRequests)
     {
-        <mg-tab href="@r.Url/pulls" active="@(tab == "pulls")">@Ui.Icon("pull")<span>@L["Pulls.Title"]</span>@if (r.OpenPulls > 0) { <span class="mat-badge">@r.OpenPulls</span> }</mg-tab>
+        <mg-tab href="@r.Url/pulls" active="@(tab == "pulls")">@Ui.Icon("pull")<span>@L["Pulls.Title"]</span>@if (r.OpenPulls > 0) { <span class="mg-count">@r.OpenPulls</span> }</mg-tab>
     }
     @if (!r.IsEmpty)
     {

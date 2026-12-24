@@ -21,21 +21,16 @@
     }
     else
     {
-        <mg-table caption="@L["Rules.Title"]">
-            <thead>
-                <tr>
-                    <th scope="col">@L["Rules.Pattern"]</th>
-                    <th scope="col">@L["Rules.What"]</th>
-                    <th scope="col">@L["Rules.Checks"]</th>
-                    <th scope="col"><span class="mat-sr-only">@L["Common.Actions"]</span></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var rule in Model.Items)
-                {
-                    <tr>
-                        <td data-label="@L["Rules.Pattern"]"><a class="mg-name" href="@r.Url/settings/branches/edit?id=@rule.Id">@Ui.Icon("shield")<span class="mat-mono">@rule.Pattern</span></a></td>
-                        <td data-label="@L["Rules.What"]">
+        <ul class="mat-itemlist mat-itemlist--inset mg-rows" aria-label="@L["Rules.Title"]">
+            @foreach (var rule in Model.Items)
+            {
+                <li class="mg-row mg-row--pills">
+                    <span class="mat-item__tile mg-row__lead" aria-hidden="true">@Ui.Icon("shield")</span>
+                    <div class="mg-row__main">
+                        <div class="mg-row__title">
+                            <a class="mg-row__link mat-mono" href="@r.Url/settings/branches/edit?id=@rule.Id">@rule.Pattern</a>
+                        </div>
+                        <div class="mg-row__meta">
                             @if (rule.RequirePullRequest)
                             {
                                 <span class="mat-pill mat-pill--plain">@L["Rules.Pill.Pull"]</span>
@@ -48,23 +43,17 @@
                             {
                                 <span class="mat-pill mat-pill--plain">@L["Rules.Pill.Delete"]</span>
                             }
-                        </td>
-                        <td data-label="@L["Rules.Checks"]">
-                            @if (rule.RequiredChecks.Count == 0)
-                            {
-                                <span class="mg-muted">–</span>
-                            }
                             @foreach (var name in rule.RequiredChecks)
                             {
                                 var owners = Model.Claims.Where(s => s.Owns(name)).Select(s => s.Name).ToList();
                                 <span class="mat-pill @(owners.Count > 0 ? "mat-pill--plain" : "mat-pill--warn") mat-mono" data-tip="@(owners.Count > 0 ? L["Rules.BoundTo", string.Join(", ", owners)] : L["Rules.Unbound"])">@Ui.Icon(owners.Count > 0 ? "server" : "alert")@name</span>
                             }
-                        </td>
-                        <td class="mat-table__cell-actions"><div class="mat-table__actions"><a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm" href="@r.Url/settings/branches/edit?id=@rule.Id" aria-label="@L["Common.EditNamed", rule.Pattern]" data-tip="@L["Common.Edit"]">@Ui.Icon("chevron-right")</a></div></td>
-                    </tr>
-                }
-            </tbody>
-        </mg-table>
+                        </div>
+                    </div>
+                    <span class="mg-row__end mg-row__chevron" aria-hidden="true">@Ui.Icon("chevron-right")</span>
+                </li>
+            }
+        </ul>
     }
 
     @if (Model.CanAdd)
