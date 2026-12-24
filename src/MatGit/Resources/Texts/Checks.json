@@ -61,7 +61,7 @@
   "Pulls.ChecksMissing": { "en": "Required checks have not passed yet: {0}.", "de": "Erforderliche Checks sind noch nicht bestanden: {0}." },
 
   "Webhooks.Event.Statuses": { "en": "Checks", "de": "Checks" },
-  "Webhooks.Event.Statuses.Hint": { "en": "status: a CI system reported the state of a commit.", "de": "status: ein CI-System hat den Zustand eines Commits gemeldet." },
+  "Webhooks.Event.Statuses.Hint": { "en": "A CI system reported the state of a commit.", "de": "Ein CI-System hat den Zustand eines Commits gemeldet." },
 
   "System.WebhookHosts": { "en": "Webhooks to these hosts of the local network", "de": "Webhooks an diese Hosts im lokalen Netz" },
   "System.WebhookHosts.Hint": { "en": "One host name or address per line (a CI next to MatGit, such as jenkins). Webhooks may post to them while the switch above is off; everything else in the local network stays closed.", "de": "Ein Hostname oder eine Adresse pro Zeile (eine CI neben MatGit, etwa jenkins). Webhooks dürfen an sie senden, während der Schalter darüber aus ist; alles andere im lokalen Netz bleibt zu." },

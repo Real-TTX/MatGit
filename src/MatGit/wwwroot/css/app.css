@@ -155,6 +155,7 @@
 /* cards under each other in a column */
 .mat-cols > * > .mat-card + .mat-card { margin-top: var(--mat-space-5); }
 
+.mat-cols > * > .mg-mt:first-child { margin-top: 0; }
 /* a title of a card may be a name without a space (a repository, the address of a webhook) */
 .mat-card__title { min-width: 0; overflow-wrap: anywhere; }
 .mat-card__title > .mat-icon { flex: none; }
@@ -616,7 +617,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .mg-ref-list .mat-item__main { min-height: 44px; }
   .mg-path a { display: inline-flex; align-items: center; min-width: 24px; min-height: 44px; }
   .mg-repo-title a, .mg-side a.mat-tag { position: relative; }
-  .mg-repo-title a::before, .mg-side a.mat-tag::before { content: ""; position: absolute; inset: -11px 0; }
+  .mg-repo-title a::before, .mg-side a.mat-tag::after { content: ""; position: absolute; inset: -11px 0; }
+  .mg-side a.mat-tag { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
   .mg-lastcommit .mg-commit-subject { margin-block: -12px; line-height: 44px; }
   .mg-comment__head { padding-block: 0; }
   .mg-comment__head a:not(.mat-btn) { line-height: 44px; }
@@ -633,4 +635,4 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   /* the links in the line under a title are too small and too close to it for a finger: the whole row is the target, and the page behind it has them all */
   .mg-row__meta a, .mg-row__end > a.mg-row__id { pointer-events: none; }
 }
-@media (max-width: 599px) and (pointer: coarse) { .mg-lastcommit .mg-commit-subject { margin-top: -4px; } }
+@media (max-width: 599px) and (pointer: coarse) { .mg-lastcommit .mg-commit-subject { margin-top: 0; } }
