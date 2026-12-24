@@ -20,7 +20,7 @@
             }
             @if (s.TargetUrl is { } target)
             {
-                <a class="mat-btn mat-btn--ghost mat-btn--sm mg-checks__link" href="@target" rel="noopener noreferrer nofollow" target="_blank">@Ui.Icon("external")<span>@L["Statuses.Details"]</span></a>
+                <a class="mat-btn mat-btn--ghost mat-btn--sm mg-btn-collapse mg-checks__link" aria-label="@L["Statuses.Details"]" href="@target" rel="noopener noreferrer nofollow" target="_blank">@Ui.Icon("external")<span>@L["Statuses.Details"]</span></a>
             }
         </li>
     }

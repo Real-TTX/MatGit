@@ -15,7 +15,7 @@
   "Landing.Register": { "en": "Create an account", "de": "Konto anlegen" },
   "Landing.Features": { "en": "What MatGit does", "de": "Was MatGit kann" },
   "Landing.Repos.Title": { "en": "Repositories", "de": "Repositories" },
-  "Landing.Repos.Text": { "en": "Clone and push over HTTPS, browse code, commits, branches and tags, import from GitHub, GitLab or Gitea.", "de": "Klonen und pushen über HTTPS, Code, Commits, Branches und Tags ansehen, von GitHub, GitLab oder Gitea importieren." },
+  "Landing.Repos.Text": { "en": "Clone and push over HTTPS or SSH, browse code, commits, branches and tags, import from GitHub, GitLab or Gitea.", "de": "Klonen und pushen über HTTPS oder SSH, Code, Commits, Branches und Tags ansehen, von GitHub, GitLab oder Gitea importieren." },
   "Landing.Pulls.Title": { "en": "Pull requests", "de": "Pull Requests" },
   "Landing.Pulls.Text": { "en": "Propose changes from a branch or a fork, review the diff, merge them with a merge commit, a squash or a fast-forward.", "de": "Änderungen aus einem Branch oder Fork vorschlagen, den Diff prüfen, mit Merge-Commit, Squash oder Fast-Forward mergen." },
   "Landing.Issues.Title": { "en": "Issues", "de": "Issues" },

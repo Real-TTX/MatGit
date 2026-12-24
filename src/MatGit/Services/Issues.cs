@@ -91,7 +91,7 @@ public static class Issues
 
     /// <summary>
     /// What waits for the person: open issues and pull requests assigned to them, open pull requests of others in repositories they may merge into, and their own pull
-    /// requests whose checks failed. Each once, the last changed first within its reason.
+    /// requests whose checks failed. Each once, the last changed first.
     /// </summary>
     public static async Task<List<(IssueRow Issue, string Reason)>> AttentionAsync(GitContext c, Actor actor, int take, CancellationToken ct = default)
     {
@@ -110,7 +110,7 @@ public static class Issues
         result.AddRange((await RowsAsync(c, review.Take(take), ct)).Select(i => (i, "review")));
         result.AddRange((await RowsAsync(c, open.Where(i => i.IsPull && i.AuthorId == me && i.AssigneeId != me).Take(20), ct))
             .Where(i => i.Checks is CommitState.Failure or CommitState.Error).Select(i => (i, "failed")));
-        return result.Take(take).ToList();
+        return result.OrderByDescending(r => r.i.Updated).Take(take).Select(r => (r.i, r.Item2)).ToList();
     }
 
     private static async Task<IssueList> QueryAsync(GitContext c, Actor actor, IQueryable<Issue> all, IssueCriteria criteria, CancellationToken ct)

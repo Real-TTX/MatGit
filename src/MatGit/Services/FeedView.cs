@@ -29,7 +29,12 @@ public static class FeedView
                 if (blocks.Count > 0 && blocks[^1] is { } last && last.Name == name && last.UserName == row.WhoName && last.Place == place)
                 {
                     var lines = (List<FeedLine>)last.Lines;
-                    if (lines[^1].Text == text && lines[^1].Url == row.Url)
+                    if (row.Action is "create" or "import" && lines[^1].Icon == "branch")
+                    {
+                        // the first branch comes with the repository: one line says both
+                        lines[^1] = line;
+                    }
+                    else if (lines[^1].Text == text && lines[^1].Url == row.Url)
                     {
                         lines[^1] = lines[^1] with { Times = lines[^1].Times + 1 };
                     }
