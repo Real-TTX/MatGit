@@ -31,7 +31,7 @@
                     </div>
                     @if (Model.CanRemove && Model.RemoveAction is not null)
                     {
-                        <form class="mg-row__end" method="post" asp-antiforgery="true" action="@Model.RemoveAction" data-confirm="@L["Members.RemoveConfirm", m.DisplayName]" data-confirm-ok="@L["Members.Remove"]">
+                        <form class="mg-row__end" method="post" asp-antiforgery="true" action="@Model.RemoveAction" data-confirm="@L["Members.RemoveConfirm", m.DisplayName]" data-confirm-ok="@L["Members.Remove"]" data-confirm-danger>
                             <input type="hidden" name="userId" value="@m.UserId" />
                             <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm mg-danger" aria-label="@L["Members.RemoveNamed", m.DisplayName]" data-tip="@L["Members.Remove"]">@Ui.Icon("trash")</button>
                         </form>

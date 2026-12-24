@@ -53,13 +53,7 @@
         </form>
     </div>
     <div class="mat-col-12 mat-col-lg-5">
-        <div class="mat-card">
-            <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon("info")@L["Webhooks.HowTo"]</h2></div>
-            <div class="mat-card__body">
-                <p>@L["Webhooks.HowTo.Text"]</p>
-                <p class="mg-muted">@L["Webhooks.HowTo.Signature"]</p>
-            </div>
-        </div>
+        <partial name="Repo/_HowTo" model="@(("webhooks", (string?)null))" />
     </div>
 </div>
 

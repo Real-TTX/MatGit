@@ -1,15 +1,9 @@
-@model (List<RepoRow> Items, string Zone, bool Admin)
-@inject Microsoft.Extensions.Caching.Memory.IMemoryCache Cache
-@inject AppDbContext Db
-@inject RepositoryStore Store
+@model RepoTableModel
 @* A list of repositories as rows: tile, name (the link of the whole row) with its state, description, then the language, issues, pull requests, stars, size and the last change. *@
-@{
-    var glances = await RepoGlances.LoadAsync(new GitContext(Db, Store), Cache, Model.Items, Context.RequestAborted);
-}
 <ul class="mat-itemlist mat-itemlist--inset mg-rows" aria-label="@L["Repos.Title"]">
     @foreach (var r in Model.Items)
     {
-        var glance = glances.GetValueOrDefault(r.Id) ?? RepoGlance.Empty;
+        var glance = Model.Glances.GetValueOrDefault(r.Id) ?? RepoGlance.Empty;
         <li class="mg-row mg-row--top">
             <span class="mg-row__lead">@Ui.RepoTile(r.FullName, r.IsPrivate, r.IsFork, r.IsArchived)</span>
             <div class="mg-row__main">

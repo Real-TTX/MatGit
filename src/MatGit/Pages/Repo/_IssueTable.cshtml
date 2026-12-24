@@ -1,11 +1,11 @@
 @model IssueTableModel
 @*
     A list of issues or pull requests as rows: the state is an icon with a word (COLOR-04), the title (the link of the whole row) with its labels (tags with their colour
-    as a dot, COLOR-10), a line with number, author and branch, and at the end the checks, the comments and the assignee.
+    as a dot, COLOR-10), a line with number, author, date (opened, closed, merged or changed) and branch, and at the end the checks, the comments and the assignee.
 *@
 <ul class="mat-itemlist mat-itemlist--inset mg-rows" aria-label="@L["Issues.Title"]">
     @foreach (var i in Model.List.Items)
     {
-        <partial name="Repo/_IssueRow" model="@((i, Model.ShowRepository, Model.Zone, (string?)null))" />
+        <partial name="Repo/_IssueRow" model="@(new IssueRowModel(i, Model.ShowRepository, Model.Zone, Model.ByUpdate))" />
     }
 </ul>

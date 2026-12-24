@@ -24,6 +24,7 @@
   "Issues.Col.Updated": { "en": "Updated", "de": "Aktualisiert" },
   "Issues.Col.Comments": { "en": "Comments", "de": "Kommentare" },
   "Issues.Opened": { "en": "opened {0}", "de": "eröffnet {0}" },
+  "Issues.OpenedOnly": { "en": "opened", "de": "eröffnet" },
   "Issues.OpenedAgo": { "en": "wrote {0}", "de": "schrieb {0}" },
   "Issues.OpenedOn": { "en": "Opened", "de": "Eröffnet" },
   "Issues.ClosedOn": { "en": "Closed", "de": "Geschlossen" },
@@ -204,10 +205,15 @@
   "Attention.Assigned": { "en": "Assigned to you", "de": "Dir zugewiesen" },
   "Attention.Review": { "en": "Waits for a review", "de": "Wartet auf ein Review" },
   "Attention.Failed": { "en": "Checks failed", "de": "Checks fehlgeschlagen" },
+  "Attention.All.Issues": { "en": "All {0} assigned issues", "de": "Alle {0} zugewiesenen Issues" },
+  "Attention.All.Pulls": { "en": "All {0} assigned pull requests", "de": "Alle {0} zugewiesenen Pull Requests" },
+  "Attention.All.Reviews": { "en": "All {0} open reviews", "de": "Alle {0} offenen Reviews" },
+  "Attention.All.Mine": { "en": "All {0} of my pull requests", "de": "Alle {0} eigenen Pull Requests" },
   "Issues.CommentsCount": { "en": "{0} comments", "de": "{0} Kommentare" },
   "Issues.CommentsOne": { "en": "1 comment", "de": "1 Kommentar" },
-  "Issues.By": { "en": "by {0}", "de": "von {0}" },
+  "Issues.ByWord": { "en": "by", "de": "von" },
   "Issues.AssignedTo": { "en": "Assigned to {0}", "de": "{0} zugewiesen" },
   "Issues.UpdatedAgo": { "en": "updated {0}", "de": "geändert {0}" },
-  "Issues.ClosedAgo": { "en": "closed", "de": "geschlossen" }
+  "Issues.ClosedAgo": { "en": "closed {0}", "de": "geschlossen {0}" },
+  "Pulls.MergedAgo": { "en": "merged {0}", "de": "gemergt {0}" }
 }

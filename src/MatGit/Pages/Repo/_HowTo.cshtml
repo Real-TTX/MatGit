@@ -1,0 +1,38 @@
+@model (string Kind, string? Repository)
+@*
+    How branch rules, check sources and webhooks work: one sentence. On the list (Repository: the full name) also what a CI system needs, folded.
+*@
+@{
+    var (icon, title, text) = Model.Kind switch
+    {
+        "rules" => ("shield", "Rules.HowTo", "Rules.HowTo.Text"),
+        "sources" => ("server", "Sources.HowTo", "Sources.HowTo.Text"),
+        _ => ("link", "Webhooks.HowTo", "Webhooks.HowTo.Text"),
+    };
+    var token = Model.Kind == "sources" ? "\nAuthorization: token mgc_…" : string.Empty;
+}
+<div class="mat-card mg-mt">
+    <div class="mat-card__head"><h2 class="mat-card__title">@Ui.Icon(icon)@L[title]</h2></div>
+    <div class="mat-card__body">
+        <p>@L[text]</p>
+        @if (Model.Repository is not null)
+        {
+            <details class="mat-collapse">
+                <summary>@L["Settings.CiDetails"]@Ui.Icon("chevron-down", "mat-accordion__chev")</summary>
+                <div class="mat-accordion__body mg-stack">
+                    @if (Model.Kind == "webhooks")
+                    {
+                        <p>@L["Webhooks.HowTo.Headers"]</p>
+                        <p>@L["Webhooks.HowTo.Signature"]</p>
+                    }
+                    else
+                    {
+                        <p>@L[Model.Kind == "rules" ? "Rules.HowTo.Checks" : "Sources.HowTo.Checks"]</p>
+                        <pre class="mg-pre mat-mono">POST /api/v1/repos/@Model.Repository/statuses/{sha}@token
+{ "state": "success", "context": "ci/build", "target_url": "https://…", "description": "…" }</pre>
+                    }
+                </div>
+            </details>
+        }
+    </div>
+</div>

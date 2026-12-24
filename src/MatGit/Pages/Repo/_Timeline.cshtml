@@ -66,7 +66,7 @@
                 CommentKind.Reopened => ("issue", L["Timeline.Reopened", Who(c.AuthorDisplay ?? c.AuthorName)].Value),
                 CommentKind.Merged => ("merge", L["Timeline.Merged", Who(c.AuthorDisplay ?? c.AuthorName)].Value),
                 CommentKind.Renamed => ("edit", L["Timeline.Renamed", Who(c.AuthorDisplay ?? c.AuthorName), c.Detail ?? string.Empty].Value),
-                CommentKind.Assigned => ("user", L["Timeline.Assigned", Who(c.AuthorDisplay ?? c.AuthorName), c.Detail ?? string.Empty].Value),
+                CommentKind.Assigned => ("user", L["Timeline.Assigned", Who(c.AuthorDisplay ?? c.AuthorName), c.AssigneeDisplay ?? string.Empty].Value),
                 CommentKind.Unassigned => ("user", L["Timeline.Unassigned", Who(c.AuthorDisplay ?? c.AuthorName)].Value),
                 CommentKind.Labeled => ("tag", string.IsNullOrEmpty(c.Detail) ? L["Timeline.LabelsCleared", Who(c.AuthorDisplay ?? c.AuthorName)].Value : L["Timeline.Labeled", Who(c.AuthorDisplay ?? c.AuthorName), c.Detail].Value),
                 CommentKind.Pushed => ("commit", L["Timeline.Pushed", Who(c.AuthorDisplay ?? c.AuthorName), (c.Detail ?? "0").Split('|')[0]].Value),

@@ -64,7 +64,7 @@
                             <a class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm mat-hide-sm" href="@r.Url/commits/@GitNames.UrlPath(b.Branch.Name)" aria-label="@L["Code.History"]" data-tip="@L["Code.History"]">@Ui.Icon("history")</a>
                             @if (r.CanWrite && !b.IsDefault && !protection.BlockDeletion)
                             {
-                                <form method="post" asp-antiforgery="true" action="@r.Url/branches?handler=Delete" data-confirm="@L["Branches.DeleteConfirm", b.Branch.Name]" data-confirm-ok="@L["Common.Delete"]">
+                                <form method="post" asp-antiforgery="true" action="@r.Url/branches?handler=Delete" data-confirm="@L["Branches.DeleteConfirm", b.Branch.Name]" data-confirm-ok="@L["Common.Delete"]" data-confirm-danger>
                                     <input type="hidden" name="name" value="@b.Branch.Name" />
                                     <button type="submit" class="mat-btn mat-btn--ghost mat-btn--icon mat-btn--sm mg-danger" aria-label="@L["Branches.DeleteNamed", b.Branch.Name]" data-tip="@L["Common.Delete"]">@Ui.Icon("trash")</button>
                                 </form>

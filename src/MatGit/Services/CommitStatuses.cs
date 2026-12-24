@@ -215,20 +215,30 @@ public static class CommitStatuses
 
     /// <summary>What the checks of each of these commits add up to (for the lists of commits and branches); a commit without reports is not in the answer.</summary>
     public static async Task<Dictionary<string, CommitState>> StatesAsync(AppDbContext db, long repoId, IEnumerable<string> commits, CancellationToken ct = default)
+        => (await StatesAsync(db, commits.Select(commit => (repoId, commit)), ct)).ToDictionary(s => s.Key.Commit, s => s.Value, StringComparer.Ordinal);
+
+    /// <summary>The same for commits of several repositories: two queries, however many there are (the lists of repositories, issues and pull requests).</summary>
+    public static async Task<Dictionary<(long RepoId, string Commit), CommitState>> StatesAsync(AppDbContext db, IEnumerable<(long RepoId, string Commit)> commits, CancellationToken ct = default)
     {
-        var ids = commits.Where(GitNames.IsCommitId).Distinct().ToList();
-        if (ids.Count == 0)
+        var wanted = commits.Where(x => GitNames.IsCommitId(x.Commit)).ToHashSet();
+        if (wanted.Count == 0)
         {
             return [];
         }
 
-        var claims = await CheckSources.ClaimsAsync(db, repoId, ct);
-        var rows = (await db.CommitStatuses.AsNoTracking().Where(s => s.RepositoryId == repoId && ids.Contains(s.CommitId))
-            .Select(s => new { s.Id, s.CommitId, s.Context, s.State, s.SourceId }).ToListAsync(ct)).Where(s => CheckSources.Counts(claims, s.Context, s.SourceId));
-        return rows.GroupBy(r => r.CommitId).ToDictionary(
+        var repoIds = wanted.Select(x => x.RepoId).Distinct().ToList();
+        var ids = wanted.Select(x => x.Commit).Distinct().ToList();
+        var rows = (await db.CommitStatuses.AsNoTracking().Where(s => repoIds.Contains(s.RepositoryId) && ids.Contains(s.CommitId))
+            .Select(s => new { s.Id, s.RepositoryId, s.CommitId, s.Context, s.State, s.SourceId }).ToListAsync(ct)).Where(s => wanted.Contains((s.RepositoryId, s.CommitId))).ToList();
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
+        var claims = await CheckSources.ClaimsAsync(db, repoIds, ct);
+        return rows.Where(s => CheckSources.Counts([.. claims[s.RepositoryId]], s.Context, s.SourceId)).GroupBy(s => (s.RepositoryId, s.CommitId)).ToDictionary(
             g => g.Key,
-            g => Worst(g.GroupBy(r => r.Context).Select(x => x.MaxBy(r => r.Id)!.State))!.Value,
-            StringComparer.Ordinal);
+            g => Worst(g.GroupBy(s => s.Context).Select(x => x.MaxBy(s => s.Id)!.State))!.Value);
     }
 
     /// <summary>The names of the checks reported in a repository lately (newest first): what a branch rule can require.</summary>

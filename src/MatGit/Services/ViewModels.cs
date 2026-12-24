@@ -15,8 +15,15 @@ public sealed record DiffModel(RepoView Repo, GitDiff Diff, string? At);
 /// <summary>The timeline of an issue or a pull request (partial <c>Repo/_Timeline</c>).</summary>
 public sealed record TimelineModel(RepoView Repo, IssueView Issue, IReadOnlyList<CommentView> Timeline, string Zone);
 
-/// <summary>A list of issues or pull requests with its tools (partial <c>Repo/_IssueTable</c>): the repository is shown when the list spans several.</summary>
-public sealed record IssueTableModel(IssueList List, bool ShowRepository, string Zone);
+/// <summary>A list of issues or pull requests with its tools (partial <c>Repo/_IssueTable</c>): the repository is shown when the list spans several, the last change when the
+/// list is sorted by it.</summary>
+public sealed record IssueTableModel(IssueList List, bool ShowRepository, string Zone, bool ByUpdate = false);
+
+/// <summary>One row of it (partial <c>Repo/_IssueRow</c>); <see cref="Reason"/> (the overview) says why it waits for the person.</summary>
+public sealed record IssueRowModel(IssueRow Issue, bool ShowRepository, string Zone, bool ByUpdate = false, string? Reason = null);
+
+/// <summary>A list of repositories (partial <c>_RepoTable</c>) with what their code shows at a glance; <see cref="Admin"/> adds the way to the settings of each.</summary>
+public sealed record RepoTableModel(IReadOnlyList<RepoRow> Items, IReadOnlyDictionary<long, RepoGlance> Glances, string Zone, bool Admin = false);
 
 /// <summary>The members of an organization or the collaborators of a repository (partial <c>_MemberTable</c>): remove in the row when allowed.</summary>
 public sealed record MemberTableModel(IReadOnlyList<MemberRow> Items, string Caption, string? RemoveAction, bool CanRemove, string EmptyText, string? Note = null);

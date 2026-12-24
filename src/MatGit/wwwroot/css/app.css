@@ -54,7 +54,7 @@
 .mg-row__lead { display: inline-flex; flex: none; align-items: center; justify-content: center; }
 .mg-row__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .mg-row__title { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--mat-space-2); min-width: 0; }
-.mg-row__link { min-width: 0; color: var(--mat-text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.mg-row__link { min-width: 0; max-width: 100%; color: var(--mat-text); font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 .mg-row__link::after { content: ""; position: absolute; inset: 0; }
 .mg-row__link:hover { color: var(--mat-accent-text); }
 .mg-row__link:focus-visible { outline: none; }
@@ -62,6 +62,7 @@
 .mg-row :is(a, button, form, [data-tip]):not(.mg-row__link) { position: relative; z-index: 1; }
 .mg-row__text { margin: 0; color: var(--mat-text-muted); font-size: var(--mat-fs-sm); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .mg-row__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px var(--mat-space-3); min-width: 0; color: var(--mat-text-muted); font-size: var(--mat-fs-sm); }
+.mg-row__meta > * { min-width: 0; overflow-wrap: anywhere; }
 .mg-row__meta a { color: inherit; }
 .mg-row__meta a:hover { color: var(--mat-accent-text); }
 .mg-row__meta .mat-icon { width: 14px; height: 14px; }
@@ -86,8 +87,11 @@
 /* ---- The overview ---------------------------------------------------------------------------------------------------- */
 .mg-stats { margin-bottom: var(--mat-space-6); }
 .mg-overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mat-space-6); align-items: start; }
-.mg-overview__main { display: grid; gap: var(--mat-space-6); min-width: 0; }
+.mg-overview__main { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mat-space-6); min-width: 0; }
 @media (min-width: 1100px) { .mg-overview:has(.mg-overview__main) { grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); } }
+.mg-more { display: flex; flex-wrap: wrap; gap: var(--mat-space-1) var(--mat-space-5); margin: var(--mat-space-3) 0 0; }
+.mg-more a { display: inline-flex; align-items: center; gap: 2px; font-size: var(--mat-fs-sm); font-weight: 600; }
+.mg-more .mat-icon { width: 16px; height: 16px; }
 .mg-calm { display: flex; align-items: center; gap: var(--mat-space-3); margin: 0; padding: var(--mat-space-4); color: var(--mat-text-muted); }
 .mg-calm .mat-icon { color: var(--mat-success-text); font-size: 1.25rem; }
 .mg-repo-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--mat-space-4); margin: 0; padding: 0; list-style: none; }
@@ -142,12 +146,18 @@
 .mat-nav__version a { color: inherit; text-decoration: none; }
 .mat-nav__version a:hover, .mat-nav__version a:focus-visible { color: var(--mat-accent-text); text-decoration: underline; }
 
+/* a repository in the menu: a long name ends in an ellipsis (its title has all of it) */
+.mat-nav__item[title] > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 /* a visitor: Sign in where the user would be */
 .mg-signin { flex: 1 1 auto; justify-content: center; }
 
 /* cards under each other in a column */
 .mat-cols > * > .mat-card + .mat-card { margin-top: var(--mat-space-5); }
 
+/* a title of a card may be a name without a space (a repository, the address of a webhook) */
+.mat-card__title { min-width: 0; overflow-wrap: anywhere; }
+.mat-card__title > .mat-icon { flex: none; }
 /* a title of a card with its icon: the icon keeps its distance */
 .mat-card__title:has(> .mat-icon) { display: inline-flex; align-items: center; gap: var(--mat-space-2); }
 
@@ -207,7 +217,7 @@
 .mg-repo-title a { color: var(--mat-text-muted); text-decoration: none; }
 .mg-repo-title a.mg-repo-title__name { color: var(--mat-text); font-weight: 700; }
 .mg-repo-title a:is(:hover, :focus-visible) { color: var(--mat-accent-text); text-decoration: underline; }
-.mg-repo-title__sep { margin: 0 .25em; color: var(--mat-text-faint); }
+.mg-repo-title__sep { margin: 0 .25em; color: var(--mat-text-muted); }
 .mg-repo-head__sub { margin: 2px 0 0; color: var(--mat-text-muted); font-size: var(--mat-fs-sm); overflow-wrap: anywhere; }
 .mg-repo-head__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mat-space-2); }
 .mg-repo-head__actions form { margin: 0; }
@@ -230,9 +240,10 @@
 .mg-code-tools__end { display: flex; align-items: center; gap: var(--mat-space-2); margin-left: auto; }
 .mg-ref-btn { max-width: 100%; border: 1px solid var(--mat-border-strong); background: var(--mat-surface); }
 .mg-ref-btn .mat-mono { max-width: 16rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mg-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mat-space-1); min-width: 0; font-family: var(--mat-mono); font-size: var(--mat-fs-sm); }
+.mg-path { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mat-space-1); min-width: 0; font-family: var(--mat-mono); font-size: var(--mat-fs-sm); overflow-wrap: anywhere; }
+.mg-path a { min-width: 0; max-width: 100%; }
 .mg-path a:last-child { font-weight: 700; color: var(--mat-text); }
-.mg-path span { color: var(--mat-text-faint); }
+.mg-path span { color: var(--mat-text-muted); }
 .mg-find { margin: 0; }
 .mg-find .mat-input { width: 13rem; }
 .mg-ref-filter { margin-bottom: var(--mat-space-3); }
@@ -241,7 +252,8 @@
 
 /* the last commit: one strip on top of the files (and of a file) */
 .mg-lastcommit { display: flex; align-items: center; gap: var(--mat-space-2); min-width: 0; padding: var(--mat-space-3) var(--mat-space-4); border-bottom: 1px solid var(--mat-border); background: var(--mat-surface-2); font-size: var(--mat-fs-sm); }
-.mg-lastcommit__who { flex: none; }
+.mg-lastcommit > .mat-avatar { flex: none; }
+.mg-lastcommit__who { flex: 0 1 auto; min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mg-lastcommit__id { flex: none; color: var(--mat-text-muted); font-size: var(--mat-fs-xs); }
 .mg-lastcommit time { flex: none; }
 .mg-lastcommit__all { display: inline-flex; flex: none; align-items: center; gap: var(--mat-space-1); margin-left: var(--mat-space-2); color: var(--mat-text); font-weight: 600; }
@@ -287,6 +299,7 @@
 .mg-file__head { position: sticky; top: var(--mat-topbar-h); z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: var(--mat-space-3); min-height: 52px; padding: var(--mat-space-2) var(--mat-space-4);
   border-bottom: 1px solid var(--mat-border); border-radius: var(--mat-radius-lg) var(--mat-radius-lg) 0 0; background: var(--mat-surface); }
 .mg-file__title { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--mat-space-4); min-width: 0; }
+.mg-file__title h2 > span { min-width: 0; }
 .mg-file__title h2 { display: flex; align-items: center; gap: var(--mat-space-2); min-width: 0; margin: 0; font-size: var(--mat-fs-sm); font-weight: 650; overflow-wrap: anywhere; }
 .mg-file__title h2 .mat-icon { flex: none; width: 18px; height: 18px; color: var(--mat-text-muted); }
 .mg-file__meta { display: inline-flex; flex-wrap: wrap; gap: 0 var(--mat-space-3); color: var(--mat-text-muted); font-size: var(--mat-fs-xs); }
@@ -305,7 +318,7 @@
 .mg-code__table td { padding: 0 var(--mat-space-3); vertical-align: top; }
 .mg-code__table tr:first-child td { padding-top: var(--mat-space-2); }
 .mg-code__table tr:last-child td { padding-bottom: var(--mat-space-2); }
-.mg-ln { width: 1%; min-width: 3.5em; color: var(--mat-text-faint); text-align: right; white-space: nowrap; user-select: none; font-variant-numeric: tabular-nums; }
+.mg-ln { width: 1%; min-width: 3.5em; color: var(--mat-text-muted); text-align: right; white-space: nowrap; user-select: none; font-variant-numeric: tabular-nums; }
 .mg-ln a { color: inherit; text-decoration: none; }
 .mg-ln a:hover, .mg-ln a:focus-visible { color: var(--mat-accent-text); }
 .mg-code__text { white-space: pre; }
@@ -397,6 +410,8 @@
 .mg-state--closed { color: var(--mat-text-muted); }
 .mg-state-pill { display: inline-flex; flex: none; align-items: center; gap: var(--mat-space-1); padding: 3px var(--mat-space-3); border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 999px;
   font-size: var(--mat-fs-sm); font-weight: 600; }
+/* green on its own tint: a step towards the colour of the text, 4.5:1 on every surface, light and dark */
+.mg-state-pill.mg-state--open, :is(.mg-diff__head, .mg-row) .mat-pill--ok { color: color-mix(in srgb, var(--mat-success-text) 75%, var(--mat-text)); }
 .mg-state-pill.mg-state--open { background: var(--mat-success-bg); }
 .mg-state-pill.mg-state--merged { background: var(--mat-info-bg); }
 .mg-state-pill.mg-state--closed { background: var(--mat-surface-2); }
@@ -562,7 +577,10 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .mg-files__row, .mg-files__name { min-height: 48px; }
   .mg-file__title .mat-mono > span { overflow: hidden; text-overflow: ellipsis; }
   .mg-file__head { padding-right: var(--mat-space-2); }
-  .mg-file__head:has(.mat-seg) { flex-wrap: wrap; }
+  /* a long name takes a line of its own, the actions go under it */
+  .mg-file__head { flex-wrap: wrap; }
+  .mg-file__title { flex-direction: column; align-items: flex-start; }
+  .mg-file__actions { margin-left: auto; }
   .mg-file__head:has(.mat-seg) .mg-file__actions { width: 100%; }
   .mg-file__head:has(.mat-seg) .mat-seg { margin-right: auto; }
 
@@ -576,7 +594,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .mg-row__hide { display: none; }
   .mg-row__when { font-size: var(--mat-fs-xs); }
   .mg-stats .mat-stat__icon { display: none; }
-  .mg-stats .mat-stat__label { letter-spacing: 0; text-transform: none; }
+  .mg-stats.mat-stats > .mat-stat > .mat-stat__label { padding-right: 0; letter-spacing: 0; text-transform: none; white-space: normal; }
   .mg-checks__text { flex: 1 1 0; min-width: 6rem; }
   .mg-repo-card__text { min-height: 0; }
   .mg-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -595,4 +613,24 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .mat-page .mat-btn--sm.mat-btn--icon { margin-block: -6px; }
   .mg-lastcommit__all, .mg-person, .mg-row__who { min-height: 44px; margin-block: -12px; align-items: center; }
   .mg-lastcommit__all, .mg-row__who { display: inline-flex; }
+  .mg-ref-list .mat-item__main { min-height: 44px; }
+  .mg-path a { display: inline-flex; align-items: center; min-width: 24px; min-height: 44px; }
+  .mg-repo-title a, .mg-side a.mat-tag { position: relative; }
+  .mg-repo-title a::before, .mg-side a.mat-tag::before { content: ""; position: absolute; inset: -11px 0; }
+  .mg-lastcommit .mg-commit-subject { margin-block: -12px; line-height: 44px; }
+  .mg-comment__head { padding-block: 0; }
+  .mg-comment__head a:not(.mat-btn) { line-height: 44px; }
+  .mg-row__end > .mg-name { min-height: 44px; margin-block: -12px; }
+  .mg-more { margin-top: 0; }
+  .mg-more a, .mg-head-line a { min-height: 44px; }
+  .mg-head-line:has(a) { align-items: center; margin-bottom: var(--mat-space-1); }
+  /* the activity: every line and the names above it are a target of their own */
+  .mg-feed__block { padding: 0; }
+  .mg-feed__block > .mat-avatar { margin-top: 8px; }
+  .mg-feed__head { align-items: center; }
+  .mg-feed__head > a, .mg-feed__line > a { line-height: 44px; }
+  .mg-feed__line { padding: 0; }
+  /* the links in the line under a title are too small and too close to it for a finger: the whole row is the target, and the page behind it has them all */
+  .mg-row__meta a, .mg-row__end > a.mg-row__id { pointer-events: none; }
 }
+@media (max-width: 599px) and (pointer: coarse) { .mg-lastcommit .mg-commit-subject { margin-top: -4px; } }

@@ -62,7 +62,7 @@ else if (at is not null)
                     {
                         <div class="mg-lastcommit">
                             @Ui.Avatar(last.Author.Name)
-                            <strong class="mg-lastcommit__who">@last.Author.Name</strong>
+                            <strong class="mg-lastcommit__who" title="@last.Author.Name">@last.Author.Name</strong>
                             <a class="mg-commit-subject" href="@r.Url/commit/@last.Id">@last.Subject</a>
                             <partial name="Repo/_StatusIcon" model="@Model.State" />
                             <a class="mat-mono mg-lastcommit__id" href="@r.Url/commit/@last.Id">@last.Id[..8]</a>
@@ -134,7 +134,7 @@ else if (at is not null)
                     <span class="mg-file__meta">
                         @if (!file.IsBinary)
                         {
-                            <span>@L["Code.Lines", file.LineCount]</span>
+                            <span>@L[file.LineCount == 1 ? "Code.LineOne" : "Code.Lines", file.LineCount]</span>
                         }
                         <span>@Ui.Bytes(e.Size)</span>
                         @if (file.Language is not null)
@@ -164,7 +164,7 @@ else if (at is not null)
             {
                 <div class="mg-lastcommit">
                     @Ui.Avatar(last.Author.Name)
-                    <strong class="mg-lastcommit__who">@last.Author.Name</strong>
+                    <strong class="mg-lastcommit__who" title="@last.Author.Name">@last.Author.Name</strong>
                     <a class="mg-commit-subject" href="@r.Url/commit/@last.Id">@last.Subject</a>
                     <a class="mat-mono mg-lastcommit__id" href="@r.Url/commit/@last.Id">@last.Id[..8]</a>
                     <time class="mg-muted" datetime="@last.Committer.When.ToString("o")">@Ago.Of(last.Committer.When, Model.Zone)</time>

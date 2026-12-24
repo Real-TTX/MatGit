@@ -162,8 +162,12 @@ public static class CheckSources
 
     /// <summary>The sources of a repository and the checks each owns (no check of the actor: what applies to everybody).</summary>
     public static async Task<List<CheckClaim>> ClaimsAsync(AppDbContext db, long repoId, CancellationToken ct = default)
-        => [.. (await db.CheckSources.AsNoTracking().Where(s => s.RepositoryId == repoId).OrderBy(s => s.Name).Select(s => new { s.Id, s.Name, s.Contexts }).ToListAsync(ct))
-            .Select(s => new CheckClaim(s.Id, s.Name, ParseContexts(s.Contexts)))];
+        => [.. (await ClaimsAsync(db, [repoId], ct))[repoId]];
+
+    /// <summary>The same for several repositories, in one query.</summary>
+    public static async Task<ILookup<long, CheckClaim>> ClaimsAsync(AppDbContext db, IReadOnlyCollection<long> repoIds, CancellationToken ct = default)
+        => (await db.CheckSources.AsNoTracking().Where(s => repoIds.Contains(s.RepositoryId)).OrderBy(s => s.Name).Select(s => new { s.RepositoryId, s.Id, s.Name, s.Contexts }).ToListAsync(ct))
+            .ToLookup(s => s.RepositoryId, s => new CheckClaim(s.Id, s.Name, ParseContexts(s.Contexts)));
 
     /// <summary>
     /// Does a report count: a check no source owns counts whoever reported it; a check a source owns only when one of its owners reported it (not a person, not

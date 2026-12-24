@@ -7,6 +7,8 @@ public sealed class IndexModel : AppPageModel
 {
     public RepoList List { get; private set; } = null!;
 
+    public RepoTableModel Table { get; private set; } = null!;
+
     public ToolbarModel Toolbar { get; private set; } = null!;
 
     public PagerModel Pager { get; private set; } = null!;
@@ -15,6 +17,7 @@ public sealed class IndexModel : AppPageModel
     {
         var criteria = RepoListing.Criteria(Request);
         List = await Services.Repositories.ListAsync(Git, Actor, criteria, HttpContext.RequestAborted);
+        Table = await RepoTableAsync(List.Items);
         Toolbar = RepoListing.Toolbar("explore", "/Explore", criteria, List);
         Pager = new PagerModel { Page = criteria.Page, PageSize = criteria.PageSize, Total = List.Matching, Url = Toolbar.UrlWithPage };
     }

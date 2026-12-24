@@ -21,14 +21,23 @@ public sealed record IssueCriteria(string? Search, string State, long? LabelId, 
 
 public sealed record IssueList(List<IssueRow> Items, int Total, int Matching, int Open, int Closed);
 
+/// <summary>
+/// What waits for a person (AttentionAsync): the entries with why they wait (<c>failed</c>, <c>review</c>, <c>assigned</c>), and how many there are of
+/// each kind, for the links to the rest.
+/// </summary>
+public sealed record AttentionList(IReadOnlyList<(IssueRow Issue, string Reason)> Items, int AssignedIssues, int AssignedPulls, int Reviews, int Failed)
+{
+    public static readonly AttentionList Empty = new([], 0, 0, 0, 0);
+}
+
 /// <summary>An issue or a pull request with what the actor may do with it.</summary>
 public sealed record IssueView(long Id, int Number, string Title, string Body, string BodyHtml, bool IsPull, bool IsClosed, DateTime? ClosedDate, long? AuthorId,
     string? AuthorName, string? AuthorDisplay, long? AssigneeId, string? AssigneeName, DateTime Created, DateTime Updated, IReadOnlyList<LabelView> Labels,
     bool CanEdit, bool CanManage, bool CanComment, bool CanChangeState, string? AssigneeDisplay = null);
 
-/// <summary>An entry of the timeline: a comment or an event (closed, reopened, merged, renamed, assigned, labels, pushed).</summary>
+/// <summary>An entry of the timeline: a comment or an event (closed, reopened, merged, renamed, assigned, labels, pushed); <see cref="AssigneeDisplay"/> names who it was assigned to.</summary>
 public sealed record CommentView(long Id, CommentKind Kind, string Body, string BodyHtml, string? Detail, long? AuthorId, string? AuthorName, string? AuthorDisplay,
-    DateTime Created, DateTime Updated, bool CanEdit);
+    DateTime Created, DateTime Updated, bool CanEdit, string? AssigneeDisplay = null);
 
 /// <summary>The form of an issue (and of the head of a pull request): title and text; labels and the assignee only count for people who may write.</summary>
 public sealed record IssueInput(string Title, string Body, string Assignee, IReadOnlyList<long> LabelIds);
@@ -65,7 +74,7 @@ public static class Issues
         return await QueryAsync(c, actor, all, criteria, ct);
     }
 
-    /// <summary>The issues or pull requests of every repository the actor may read that they wrote or are assigned to (the page Issues of the menu).</summary>
+    /// <summary>The issues or pull requests of every repository the actor may read that they wrote or are assigned to, or that wait for their review (the page Issues of the menu).</summary>
     public static async Task<IssueList> MineAsync(GitContext c, Actor actor, IssueCriteria criteria, string relation, CancellationToken ct = default)
     {
         if (actor.UserId is not { } me)
@@ -84,6 +93,7 @@ public static class Issues
         {
             "assigned" => all.Where(i => i.AssigneeId == me),
             "created" => all.Where(i => i.AuthorId == me),
+            "review" => ForReview(c.Db, actor, all, me),
             _ => all.Where(i => i.AssigneeId == me || i.AuthorId == me),
         };
         return await QueryAsync(c, actor, all, criteria with { Assignee = null, Author = null }, ct);
@@ -91,26 +101,61 @@ public static class Issues
 
     /// <summary>
     /// What waits for the person: open issues and pull requests assigned to them, open pull requests of others in repositories they may merge into, and their own pull
-    /// requests whose checks failed. Each once, the last changed first.
+    /// requests whose checks failed. Each once: first the failed ones, then the reviews, then the assigned ones, each the last changed first. No kind pushes the others
+    /// out: a third of the places is kept for each, the rest goes to who needs it.
     /// </summary>
-    public static async Task<List<(IssueRow Issue, string Reason)>> AttentionAsync(GitContext c, Actor actor, int take, CancellationToken ct = default)
+    public static async Task<AttentionList> AttentionAsync(GitContext c, Actor actor, int take, CancellationToken ct = default)
     {
         if (actor.UserId is not { } me)
         {
-            return [];
+            return AttentionList.Empty;
         }
 
+        var readable = Permissions.Readable(c.Db, actor).Select(r => r.Id);
+        var all = c.Db.Issues.AsNoTracking().Where(i => !i.IsClosed && readable.Contains(i.RepositoryId));
+        var open = all.Where(i => !i.Repository!.IsArchived).OrderByDescending(i => i.UpdateDate);
+        var mine = open.Where(i => i.AssigneeId == me);
+        var review = ForReview(c.Db, actor, open, me);
+        var assignedIds = await mine.Select(i => i.Id).Take(take).ToListAsync(ct);
+        var reviewIds = await review.Select(i => i.Id).Take(take).ToListAsync(ct);
+        var ownIds = await open.Where(i => i.IsPull && i.AuthorId == me && i.AssigneeId != me).Select(i => i.Id).Take(20).ToListAsync(ct);
+        List<long> ids = [.. assignedIds, .. reviewIds, .. ownIds];
+        if (ids.Count == 0)
+        {
+            return AttentionList.Empty;
+        }
+
+        var rows = (await RowsAsync(c, c.Db.Issues.AsNoTracking().Where(i => ids.Contains(i.Id)), ct)).ToDictionary(r => r.Id);
+        List<IssueRow> Of(List<long> wanted) => [.. wanted.Where(rows.ContainsKey).Select(id => rows[id])];
+        List<IssueRow> failed = [.. Of(ownIds).Where(i => i.Checks is CommitState.Failure or CommitState.Error)], reviews = Of(reviewIds), assigned = Of(assignedIds);
+        var seats = Seats(take, failed.Count, reviews.Count, assigned.Count);
+
+        // the numbers of the lists the links lead to (My issues shows archived repositories too)
+        var assignedIssues = await all.CountAsync(i => i.AssigneeId == me && !i.IsPull, ct);
+        var assignedPulls = await all.CountAsync(i => i.AssigneeId == me && i.IsPull, ct);
+        return new AttentionList([.. failed.Take(seats[0]).Select(i => (i, "failed")), .. reviews.Take(seats[1]).Select(i => (i, "review")), .. assigned.Take(seats[2]).Select(i => (i, "assigned"))],
+            assignedIssues, assignedPulls, reviews.Count < take ? reviews.Count : await review.CountAsync(ct), failed.Count);
+    }
+
+    /// <summary>Shares places among several kinds: each gets an equal part first, what one does not need goes to the others, in their order.</summary>
+    public static int[] Seats(int places, params int[] wanted)
+    {
+        var seats = wanted.Select(w => Math.Min(w, places / wanted.Length)).ToArray();
+        for (var i = 0; i < seats.Length; i++)
+        {
+            seats[i] += Math.Min(wanted[i] - seats[i], places - seats.Sum());
+        }
+
+        return seats;
+    }
+
+    /// <summary>Pull requests that wait for a review of the person: open, of others, assigned to nobody, in a repository they may merge into.</summary>
+    private static IQueryable<Issue> ForReview(AppDbContext db, Actor actor, IQueryable<Issue> issues, long me)
+    {
         var owner = actor.OwnerId ?? 0;
-        var readable = Permissions.Readable(c.Db, actor).Where(r => !r.IsArchived).Select(r => r.Id);
-        var open = c.Db.Issues.AsNoTracking().Where(i => !i.IsClosed && readable.Contains(i.RepositoryId)).OrderByDescending(i => i.UpdateDate);
-        var result = (await RowsAsync(c, open.Where(i => i.AssigneeId == me).Take(take), ct)).Select(i => (i, "assigned")).ToList();
-        var review = open.Where(i => i.IsPull && i.AuthorId != me && i.AssigneeId == null && (i.Repository!.OwnerId == owner
-            || c.Db.OrganizationMembers.Any(m => m.OrganizationId == i.Repository.OwnerId && m.UserId == me && m.Access >= AccessLevel.Write)
-            || c.Db.Collaborators.Any(x => x.RepositoryId == i.RepositoryId && x.UserId == me && x.Access >= AccessLevel.Write)));
-        result.AddRange((await RowsAsync(c, review.Take(take), ct)).Select(i => (i, "review")));
-        result.AddRange((await RowsAsync(c, open.Where(i => i.IsPull && i.AuthorId == me && i.AssigneeId != me).Take(20), ct))
-            .Where(i => i.Checks is CommitState.Failure or CommitState.Error).Select(i => (i, "failed")));
-        return result.OrderByDescending(r => r.i.Updated).Take(take).Select(r => (r.i, r.Item2)).ToList();
+        return issues.Where(i => i.IsPull && i.AuthorId != me && i.AssigneeId == null && !i.Repository!.IsArchived && (i.Repository.OwnerId == owner
+            || db.OrganizationMembers.Any(m => m.OrganizationId == i.Repository.OwnerId && m.UserId == me && m.Access >= AccessLevel.Write)
+            || db.Collaborators.Any(x => x.RepositoryId == i.RepositoryId && x.UserId == me && x.Access >= AccessLevel.Write)));
     }
 
     private static async Task<IssueList> QueryAsync(GitContext c, Actor actor, IQueryable<Issue> all, IssueCriteria criteria, CancellationToken ct)
@@ -185,15 +230,7 @@ public static class Issues
                 Owner = i.Repository!.Owner!.Name, Repo = i.Repository.Name,
             })
             .ToListAsync(ct);
-        var states = new Dictionary<(long, string), CommitState>();
-        foreach (var repo in rows.Where(r => r.Head is not null && !r.IsClosed).GroupBy(r => r.RepositoryId))
-        {
-            foreach (var (commit, state) in await CommitStatuses.StatesAsync(c.Db, repo.Key, repo.Select(r => r.Head!), ct))
-            {
-                states[(repo.Key, commit)] = state;
-            }
-        }
-
+        var states = await CommitStatuses.StatesAsync(c.Db, rows.Where(r => r.Head is not null && !r.IsClosed).Select(r => (r.RepositoryId, r.Head!)), ct);
         return rows.Select(r => new IssueRow(r.Id, r.Number, r.Title, r.IsPull, r.IsClosed, r.IsMerged, r.Author, r.Assignee, r.CreateDate, r.UpdateDate,
             r.CommentCount, r.Labels, $"/{r.Owner}/{r.Repo}", $"{r.Owner}/{r.Repo}", r.AuthorDisplay, r.AssigneeDisplay, r.ClosedDate, r.HeadBranch,
             r.Head is not null && states.TryGetValue((r.RepositoryId, r.Head), out var state) ? state : null)).ToList();
@@ -227,9 +264,13 @@ public static class Issues
         var comments = await c.Db.IssueComments.AsNoTracking().Where(x => x.IssueId == i.Id).OrderBy(x => x.CreateDate).ThenBy(x => x.Id)
             .Select(x => new { x.Id, x.Kind, x.Body, x.Detail, x.AuthorId, Author = x.Author == null ? null : x.Author.Owner!.Name, Display = x.Author == null ? null : x.Author.DisplayName, x.CreateDate, x.UpdateDate })
             .ToListAsync(ct);
+        var names = comments.Where(x => x.Kind == CommentKind.Assigned && x.Detail != null).Select(x => x.Detail!).Distinct().ToList();
+        var people = names.Count == 0 ? [] : await c.Db.Users.AsNoTracking().Where(u => names.Contains(u.Owner!.Name))
+            .Select(u => new { u.Owner!.Name, u.DisplayName }).ToDictionaryAsync(u => u.Name, u => u.DisplayName, ct);
         var timeline = comments.Select(x => new CommentView(x.Id, x.Kind, x.Body, x.Kind == CommentKind.Comment ? MarkdownRenderer.ToHtml(x.Body) : string.Empty, x.Detail,
             x.AuthorId, x.Author, x.Display, x.CreateDate, x.UpdateDate,
-            CanEdit: x.Kind == CommentKind.Comment && !repo.IsArchived && actor.UserId is { } u && (u == x.AuthorId || repo.CanAdmin))).ToList();
+            CanEdit: x.Kind == CommentKind.Comment && !repo.IsArchived && actor.UserId is { } u && (u == x.AuthorId || repo.CanAdmin),
+            AssigneeDisplay: x.Kind == CommentKind.Assigned && x.Detail is { } name ? people.GetValueOrDefault(name, name) : null)).ToList();
         return (view, timeline);
     }
 

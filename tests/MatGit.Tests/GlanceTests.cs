@@ -1,6 +1,7 @@
 using MatGit.Data;
 using MatGit.Localization;
 using MatGit.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 
 namespace MatGit.Tests;
@@ -104,18 +105,53 @@ public sealed class GlanceTests
         await Issues.CreateAsync(t.Context, bob, repo, new IssueInput("It breaks", string.Empty, "ada", []));
 
         var waits = await Issues.AttentionAsync(t.Context, ada, 10);
-        Assert.Equal([("It breaks", "assigned"), ("An idea", "review")], waits.Select(w => (w.Issue.Title, w.Reason)));
-        Assert.Equal("idea", waits[1].Issue.HeadBranch);
-        Assert.Equal("Bob", waits[1].Issue.AuthorDisplay);
+        Assert.Equal([("An idea", "review"), ("It breaks", "assigned")], waits.Items.Select(w => (w.Issue.Title, w.Reason)));
+        Assert.Equal("idea", waits.Items[0].Issue.HeadBranch);
+        Assert.Equal("Bob", waits.Items[0].Issue.AuthorDisplay);
+        Assert.Equal((1, 0, 1, 0), (waits.AssignedIssues, waits.AssignedPulls, waits.Reviews, waits.Failed));
+        async Task<IEnumerable<string>> Reviews(Actor who) => (await Issues.MineAsync(t.Context, who, new IssueCriteria(null, "open", null, null, null, "updated", true, 1, 25, true), "review")).Items.Select(i => i.Title);
+        Assert.Equal(["An idea"], await Reviews(ada));
+        Assert.Empty(await Reviews(bob));
+        Assert.Empty(await Reviews(carol));
+
+        // many assigned issues do not push the review out, and the number of all is known
+        for (var n = 0; n < 7; n++)
+        {
+            await Issues.CreateAsync(t.Context, bob, repo, new IssueInput("Task " + n, string.Empty, "ada", []));
+        }
+
+        var short6 = await Issues.AttentionAsync(t.Context, ada, 6);
+        Assert.Equal(6, short6.Items.Count);
+        Assert.Equal(("An idea", "review"), (short6.Items[0].Issue.Title, short6.Items[0].Reason));
+        Assert.Equal(8, short6.AssignedIssues);
 
         // the author waits for nobody until a check fails; a stranger and a visitor see nothing of a private repository
-        Assert.Empty(await Issues.AttentionAsync(t.Context, bob, 10));
+        Assert.Empty((await Issues.AttentionAsync(t.Context, bob, 10)).Items);
         var head = (await PullRequests.GetAsync(t.Context, bob, repo, pull!.Value, CancellationToken.None))!.HeadCommit!;
         t.Db.CommitStatuses.Add(new CommitStatus { RepositoryId = repo.Id, CommitId = head, Context = "ci/build", State = CommitState.Failure });
         await t.Db.SaveChangesAsync();
-        Assert.Equal(("An idea", "failed"), (await Issues.AttentionAsync(t.Context, bob, 10)).Select(w => (w.Issue.Title, w.Reason)).Single());
-        Assert.Empty(await Issues.AttentionAsync(t.Context, carol, 10));
-        Assert.Empty(await Issues.AttentionAsync(t.Context, Actor.Anonymous, 10));
+        Assert.Equal(("An idea", "failed"), (await Issues.AttentionAsync(t.Context, bob, 10)).Items.Select(w => (w.Issue.Title, w.Reason)).Single());
+        Assert.Empty((await Issues.AttentionAsync(t.Context, carol, 10)).Items);
+        Assert.Empty((await Issues.AttentionAsync(t.Context, Actor.Anonymous, 10)).Items);
+    }
+
+    [DbFact]
+    public async Task A_conversation_names_people_by_their_display_name()
+    {
+        await using var t = await TestDatabase.CreateAsync();
+        var ada = await t.ActorAsync(await t.AddUserAsync("Ada"));
+        await t.Db.Users.ExecuteUpdateAsync(s => s.SetProperty(u => u.DisplayName, "Ada Lovelace"));
+        var (repo, _) = await Repositories.CreateAsync(t.Context, ada, new RepoInput(ada.OwnerId!.Value, "notes", string.Empty, false, true, string.Empty, "main"));
+        await FileEditor.SaveAsync(t.Context, ada, repo!, new FileEdit("main", null, "idea.md", "# An idea\n", "Add an idea", "idea"), CancellationToken.None);
+        repo = (await Repositories.GetAsync(t.Context, ada, repo!.Id))!;
+        var (number, _) = await PullRequests.CreateAsync(t.Context, ada, repo, "main", "idea", new IssueInput("An idea", string.Empty, string.Empty, []), CancellationToken.None);
+        await Issues.UpdateAsync(t.Context, ada, repo, number!.Value, new IssueInput("An idea", string.Empty, "ada", []));
+        await t.Db.PullRequests.ExecuteUpdateAsync(s => s.SetProperty(p => p.IsMerged, true).SetProperty(p => p.MergedById, ada.UserId));
+        t.Db.ChangeTracker.Clear();
+
+        var (_, timeline) = (await Issues.GetAsync(t.Context, ada, repo, number.Value))!.Value;
+        Assert.Equal("Ada Lovelace", timeline.Single(x => x.Kind == CommentKind.Assigned).AssigneeDisplay);
+        Assert.Equal("Ada Lovelace", (await PullRequests.GetAsync(t.Context, ada, repo, number.Value, CancellationToken.None))!.MergedBy);
     }
 
     [DbFact]
@@ -140,5 +176,39 @@ public sealed class GlanceTests
         Assert.Equal("C#", after.Language!.Name);
         Assert.Equal("Start the engine", after.LastCommit!.Subject);
         Assert.Null(after.State);
+    }
+
+    [Fact]
+    public void Places_are_shared_and_none_stays_empty()
+    {
+        Assert.Equal([2, 2, 2], Issues.Seats(6, 9, 9, 9));
+        Assert.Equal([0, 1, 5], Issues.Seats(6, 0, 1, 116));
+        Assert.Equal([4, 1, 1], Issues.Seats(6, 9, 1, 1));
+        Assert.Equal([1, 0, 0], Issues.Seats(6, 1, 0, 0));
+    }
+
+    [DbFact]
+    public async Task The_checks_of_many_repositories_are_read_together_and_kept_apart()
+    {
+        await using var t = await TestDatabase.CreateAsync();
+        var ada = await t.ActorAsync(await t.AddUserAsync("Ada"));
+        var (one, _) = await Repositories.CreateAsync(t.Context, ada, new RepoInput(ada.OwnerId!.Value, "one", string.Empty, false, true, string.Empty, "main"));
+        var (two, _) = await Repositories.CreateAsync(t.Context, ada, new RepoInput(ada.OwnerId!.Value, "two", string.Empty, false, true, string.Empty, "main"));
+        string a = new('a', 40), b = new('b', 40);
+        void Report(long repo, string commit, string context, CommitState state) => t.Db.CommitStatuses.Add(new CommitStatus { RepositoryId = repo, CommitId = commit, Context = context, State = state });
+        Report(one!.Id, a, "ci/build", CommitState.Success);
+        Report(two!.Id, a, "ci/build", CommitState.Failure);
+        Report(two.Id, b, "ci/build", CommitState.Success);
+        Report(two.Id, b, "deploy", CommitState.Error);
+        t.Db.CheckSources.Add(new CheckSource { RepositoryId = two.Id, Name = "Runner", Contexts = "deploy", SecretHash = "x", SecretPrefix = "mgc_x" });
+        await t.Db.SaveChangesAsync();
+
+        // the same commit in two repositories (a fork) keeps two states; the report of a check a source owns does not count, in its own repository only
+        var states = await CommitStatuses.StatesAsync(t.Db, [(one.Id, a), (two.Id, a), (two.Id, b), (one.Id, b), (one.Id, "main")]);
+        Assert.Equal(3, states.Count);
+        Assert.Equal(CommitState.Success, states[(one.Id, a)]);
+        Assert.Equal(CommitState.Failure, states[(two.Id, a)]);
+        Assert.Equal(CommitState.Success, states[(two.Id, b)]);
+        Assert.Equal([a], (await CommitStatuses.StatesAsync(t.Db, one.Id, [a, b])).Keys);
     }
 }

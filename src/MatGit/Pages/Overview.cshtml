@@ -47,18 +47,28 @@ else
         <div class="mg-overview__main">
             <section aria-labelledby="attention-title">
                 <div class="mg-head-line"><h2 id="attention-title">@L["Attention.Title"]</h2></div>
-                @if (Model.Attention.Count == 0)
+                @if (Model.Attention.Items.Count == 0)
                 {
                     <p class="mat-card mg-calm">@Ui.Icon("check-circle")<span>@L["Attention.None"]</span></p>
                 }
                 else
                 {
                     <ul class="mat-itemlist mat-itemlist--inset mg-rows">
-                        @foreach (var (issue, reason) in Model.Attention)
+                        @foreach (var (issue, reason) in Model.Attention.Items)
                         {
-                            <partial name="Repo/_IssueRow" model="@((issue, true, Model.Zone, (string?)Reason(reason)))" />
+                            <partial name="Repo/_IssueRow" model="@(new IssueRowModel(issue, true, Model.Zone, Reason: Reason(reason)))" />
                         }
                     </ul>
+                    var more = Model.AttentionMore().ToList();
+                    if (more.Count > 0)
+                    {
+                        <p class="mg-more">
+                            @foreach (var (text, url) in more)
+                            {
+                                <a href="@url">@text@Ui.Icon("chevron-right")</a>
+                            }
+                        </p>
+                    }
                 }
             </section>
 

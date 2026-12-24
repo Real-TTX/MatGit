@@ -32,12 +32,10 @@ public static class RepoGlances
             }
         }
 
-        foreach (var r in list)
+        var states = await CommitStatuses.StatesAsync(c.Db, result.Where(g => g.Value.LastCommit is not null).Select(g => (g.Key, g.Value.LastCommit!.Id)), ct);
+        foreach (var ((repoId, _), state) in states)
         {
-            if (result[r.Id].LastCommit is { } last && (await CommitStatuses.StatesAsync(c.Db, r.Id, [last.Id], ct)).TryGetValue(last.Id, out var state))
-            {
-                result[r.Id] = result[r.Id] with { State = state };
-            }
+            result[repoId] = result[repoId] with { State = state };
         }
 
         return result;

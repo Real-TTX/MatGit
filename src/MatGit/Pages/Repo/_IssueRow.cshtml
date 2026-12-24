@@ -1,11 +1,11 @@
-@model (IssueRow Issue, bool ShowRepository, string Zone, string? Reason)
-@* one row of a list of issues or pull requests; Reason (the overview) says why it waits for the person *@
+@model IssueRowModel
+@* One row of a list of issues or pull requests: who opened it and when, when it was closed or merged, and the last change where the list is sorted by it. *@
 @{
     var i = Model.Issue;
     var (icon, tone, word) = i.IsPull
         ? i.IsMerged ? ("merge", "mg-state--merged", "Pulls.Merged") : i.IsClosed ? ("pull-closed", "mg-state--closed", "Issues.Closed") : ("pull", "mg-state--open", "Issues.Open")
         : i.IsClosed ? ("issue-closed", "mg-state--closed", "Issues.Closed") : ("issue", "mg-state--open", "Issues.Open");
-    var author = i.AuthorDisplay ?? i.AuthorName ?? L["Issues.Ghost"].Value;
+    string Ago(DateTime when) => MatGit.Services.Ago.Of(when, Model.Zone);
 }
 <li class="mg-row mg-row--top">
     <span class="mg-row__lead mg-state @tone" title="@L[word]">@Ui.Icon(icon)<span class="mat-sr-only">@L[word]</span></span>
@@ -23,7 +23,15 @@
                 <span class="mg-row__reason">@Model.Reason</span>
             }
             <span>@if (Model.ShowRepository) { <a href="@i.RepoUrl">@i.RepoFullName</a><text> </text> }#@i.Number</span>
-            <span class="@(Model.Reason is null ? null : "mg-row__hide")">@L["Issues.Opened", Ago.Of(i.Created, Model.Zone)] @L["Issues.By", author]</span>
+            <span class="@(Model.Reason is null ? null : "mg-row__hide")">@(i.IsClosed || Model.ByUpdate ? L["Issues.OpenedOnly"] : L["Issues.Opened", Ago(i.Created)]) @L["Issues.ByWord"] @if (i.AuthorName is not null) { <a href="/@i.AuthorName">@(i.AuthorDisplay ?? i.AuthorName)</a> } else { @L["Issues.Ghost"] }</span>
+            @if (i.IsClosed)
+            {
+                <time datetime="@((i.Closed ?? i.Updated).ToString("o"))">@L[i.IsMerged ? "Pulls.MergedAgo" : "Issues.ClosedAgo", Ago(i.Closed ?? i.Updated)]</time>
+            }
+            @if (Model.ByUpdate)
+            {
+                <time datetime="@i.Updated.ToString("o")">@L["Issues.UpdatedAgo", Ago(i.Updated)]</time>
+            }
             @if (i.HeadBranch is not null && Model.Reason is null)
             {
                 <span class="mg-row__ref">@Ui.Icon("branch")<span class="mat-mono">@i.HeadBranch</span></span>

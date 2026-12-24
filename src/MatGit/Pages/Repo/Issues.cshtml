@@ -33,7 +33,7 @@
     }
     else
     {
-        <partial name="Repo/_IssueTable" model="@(new IssueTableModel(Model.List, false, Model.Zone))" />
+        <partial name="Repo/_IssueTable" model="@(new IssueTableModel(Model.List, false, Model.Zone, Model.Toolbar.Sort == "updated"))" />
     }
 
     <partial name="_Pager" model="Model.Pager" />

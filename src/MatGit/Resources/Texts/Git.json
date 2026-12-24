@@ -107,6 +107,7 @@
   "Code.LastCommit": { "en": "Last commit", "de": "Letzter Commit" },
   "Code.Changed": { "en": "Changed", "de": "Geändert" },
   "Code.Lines": { "en": "{0} lines", "de": "{0} Zeilen" },
+  "Code.LineOne": { "en": "{0} line", "de": "{0} Zeile" },
   "Code.Line": { "en": "Line {0}", "de": "Zeile {0}" },
   "Code.Raw": { "en": "Raw", "de": "Roh" },
   "Code.History": { "en": "History", "de": "Verlauf" },

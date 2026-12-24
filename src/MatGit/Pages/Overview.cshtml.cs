@@ -1,3 +1,4 @@
+using MatGit.Localization;
 using MatGit.Services;
 using Microsoft.Extensions.Caching.Memory;
 
@@ -8,7 +9,32 @@ public sealed class OverviewModel(IMemoryCache cache) : AppPageModel
 {
     public DashboardNumbers Numbers { get; private set; } = null!;
 
-    public List<(IssueRow Issue, string Reason)> Attention { get; private set; } = [];
+    public AttentionList Attention { get; private set; } = AttentionList.Empty;
+
+    /// <summary>The links to what waits too but has no place in the short list.</summary>
+    public IEnumerable<(string Text, string Url)> AttentionMore()
+    {
+        int Shown(string reason, bool? pulls = null) => Attention.Items.Count(x => x.Reason == reason && (pulls is null || x.Issue.IsPull == pulls));
+        if (Attention.Failed > Shown("failed"))
+        {
+            yield return (Text.T("Attention.All.Mine", Numbers.MyOpenPulls), "/Issues?type=pulls&relation=created");
+        }
+
+        if (Attention.Reviews > Shown("review"))
+        {
+            yield return (Text.T("Attention.All.Reviews", Attention.Reviews), "/Issues?type=pulls&relation=review");
+        }
+
+        if (Attention.AssignedIssues > Shown("assigned", false))
+        {
+            yield return (Text.T("Attention.All.Issues", Attention.AssignedIssues), "/Issues?relation=assigned");
+        }
+
+        if (Attention.AssignedPulls > Shown("assigned", true))
+        {
+            yield return (Text.T("Attention.All.Pulls", Attention.AssignedPulls), "/Issues?type=pulls&relation=assigned");
+        }
+    }
 
     public List<RepoRow> Recent { get; private set; } = [];
 

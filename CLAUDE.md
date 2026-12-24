@@ -107,7 +107,7 @@ src/MatGit
                              Edit, Members), Repo (Code, Commits, Commit, Branches, Tags, Find, FileEdit, Issues (+ pulls), IssueNew, Issue, IssueEdit, CommentEdit,
                              Pull, Compare, Labels, LabelEdit, Settings, Collaborators, Rules, RuleEdit (branch rules), Sources, SourceEdit (check sources), Webhooks, WebhookEdit, WebhookDelivery, Fork;
                              partials _RepoHead, _CloneDialog, _EmptyRepo, _RefDialog, _CommitList, _Diff, _IssueTable, _IssueRow, _Timeline, _CommentForm, _IssueSide, _IssueTitle, _About, _SettingsTabs,
-                             _DeliveryState, _StatusIcon, _Checks, _RulesHowTo, _SourcesHowTo),
+                             _DeliveryState, _StatusIcon, _Checks, _HowTo),
                              Account (Login, Register, profile, Password, Tokens, Keys (SSH), Data, Logout),
                              Admin (Users, Organizations, Repositories, Connections, Activity, System), Shared (_Layout, _Menu, _Toolbar, _Pager, _Empty, _Feed,
                              _RepoTable, _RepoFacts, _MemberTable, _Commands, _Wordmark …)

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace MatGit.Pages;
 
@@ -68,6 +69,10 @@ public abstract class AppPageModel : PageModel
         await next();
     }
 
+    /// <summary>A list of repositories with what their code shows at a glance (partial <c>_RepoTable</c>).</summary>
+    protected async Task<RepoTableModel> RepoTableAsync(IReadOnlyList<RepoRow> rows, bool admin = false)
+        => new(rows, await RepoGlances.LoadAsync(Git, HttpContext.RequestServices.GetRequiredService<IMemoryCache>(), rows, HttpContext.RequestAborted), Zone, admin);
+
     /// <summary>Runs before every handler of the page (after the person and the context are known); a result stops the handler (a 404, a redirect).</summary>
     protected virtual Task<IActionResult?> BeforeAsync() => Task.FromResult<IActionResult?>(null);
 
@@ -114,7 +119,7 @@ public abstract class RepoPageModel : AppPageModel
     /// <summary>The tab of the repository the page belongs to (code, issues, pulls, commits, branches, tags, settings).</summary>
     public virtual string Tab => "code";
 
-    /// <summary>The head of the repository: has the person given it a star?</summary>
+    /// <summary>The head of the repository: has the person given it a star? Known for every request: a form that comes back with an error shows the head too.</summary>
     public bool Starred { get; private set; }
 
     public string CloneUrl => $"{BaseUrl.TrimEnd('/')}{Repo.Url}.git";
@@ -152,7 +157,7 @@ public abstract class RepoPageModel : AppPageModel
         }
 
         Repo = found;
-        Starred = SignedIn && HttpMethods.IsGet(Request.Method) && await Repositories.IsStarredAsync(Git, Actor, found.Id, HttpContext.RequestAborted);
+        Starred = SignedIn && await Repositories.IsStarredAsync(Git, Actor, found.Id, HttpContext.RequestAborted);
         return await LoadAsync();
     }
 

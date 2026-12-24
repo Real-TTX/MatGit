@@ -21,6 +21,6 @@
     }
     else
     {
-        <span>@L["Issues.Opened", Ago.Of(i.Created, null)] @L["Issues.By", i.AuthorDisplay ?? i.AuthorName ?? L["Issues.Ghost"].Value]</span>
+        <span>@L["Issues.Opened", Ago.Of(i.Created, null)] @L["Issues.ByWord"] @(i.AuthorDisplay ?? i.AuthorName ?? L["Issues.Ghost"].Value)</span>
     }
 </div>

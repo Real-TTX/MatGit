@@ -20,7 +20,7 @@
     }
     else
     {
-        <partial name="Repo/_IssueTable" model="@(new IssueTableModel(Model.List, true, Model.Zone))" />
+        <partial name="Repo/_IssueTable" model="@(new IssueTableModel(Model.List, true, Model.Zone, Model.Toolbar.Sort == "updated"))" />
     }
     <partial name="_Pager" model="Model.Pager" />
 </div>

@@ -193,7 +193,7 @@ public static class PullRequests
             headGone = !await SyncHeadAsync(c, repo, number, pull, ct);
         }
 
-        var mergedBy = pull.MergedById is { } by ? await Accounts.UserNameAsync(c.Db, by, ct) : null;
+        var mergedBy = pull.MergedById is { } by ? await c.Db.Users.Where(u => u.Id == by).Select(u => u.DisplayName).FirstOrDefaultAsync(ct) : null;
         return new PullView(got.Value.Issue, pull.HeadRepositoryId, head?.Owner ?? "?", head?.Name ?? "?", pull.HeadBranch, pull.BaseBranch, pull.HeadCommit, pull.IsMerged,
             pull.MergedDate, mergedBy, pull.MergeCommit, pull.Style, headGone, pull.HeadRepositoryId == repo.Id);
     }
