@@ -132,7 +132,7 @@
   "Labels.DeleteConfirm": { "en": "Delete the label {0}? The issues keep everything else.", "de": "Das Label {0} löschen? Die Issues behalten alles andere." },
   "Timeline.Closed": { "en": "{0} closed this", "de": "{0} hat das geschlossen" },
   "Timeline.Reopened": { "en": "{0} reopened this", "de": "{0} hat das wieder geöffnet" },
-  "Timeline.Merged": { "en": "{0} merged it as {1}", "de": "{0} hat es als {1} gemergt" },
+  "Timeline.Merged": { "en": "{0} merged it as", "de": "{0} hat es als gemergt" },
   "Timeline.Renamed": { "en": "{0} changed the title from \"{1}\"", "de": "{0} hat den Titel geändert, vorher „{1}“" },
   "Timeline.Assigned": { "en": "{0} assigned it to {1}", "de": "{0} hat es {1} zugewiesen" },
   "Timeline.Unassigned": { "en": "{0} removed the assignee", "de": "{0} hat die Zuweisung entfernt" },
