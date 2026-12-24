@@ -200,7 +200,8 @@ Commits, Files changed). `_RepoHead` is the one compact head of all its pages: t
 HTTPS, SSH and the archives); the description only on the code; on a phone Star, Fork and Clone only on the tab Code.
 **Lists are rows, never tables:** `ul.mat-itemlist.mat-itemlist--inset.mg-rows` > `li.mg-row` with `mg-row__lead` (tile, avatar, state), `mg-row__main` (`mg-row__title` with
 `a.mg-row__link`, whose area is the whole row; `mg-row__text`; `mg-row__meta`) and `mg-row__end`; on a phone the same row (`mg-row--wrap` puts the end below, `mg-row__hide`
-leaves a detail out). People are `Ui.Avatar(name)`, repositories `Ui.RepoTile(…)`: one of eight hues by the name, the only literal colours of `app.css`.
+leaves a detail out). What the rows need is read together in the page model (`RepoTableAsync`,
+`CommitStatuses.StatesAsync` for many repositories), never per row or in a partial. People are `Ui.Avatar(name)`, repositories `Ui.RepoTile(…)`: one of eight hues by the name, the only literal colours of `app.css`.
 The README and comments are Markdown with headings one level lower (one h1 per page) and `align` instead of inline styles (the CSP forbids them). A form that posts with an `action` carries `asp-antiforgery="true"`. The version at the foot of the menu links to `/About`.
 The code view, the diff and Markdown are the special UI of the app (`mg-code`, `mg-diff`, `mg-markdown`), coloured only with tokens of the toolkit.
 
